@@ -22,3 +22,9 @@ uploads/
 # IDE
 .vscode/
 .idea/
+
+# files
+.py
+.txt
+.json
+.db
