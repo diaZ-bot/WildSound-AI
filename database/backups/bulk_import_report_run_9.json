@@ -1,0 +1,30 @@
+{
+  "run_id": 9,
+  "mode": "import",
+  "status": "completed",
+  "backup_path": "C:\\Users\\ZAID\\Downloads\\gamedev\\asip\\wildsound_ai\\database\\backups\\wildsound_before_bulk_20261216_010245.db",
+  "audio_dir": "staging_xc149604",
+  "metadata_csv": "data\\xeno_canto\\audio\\metadata.csv",
+  "total_audio_files": 1,
+  "metadata_records_found": 240,
+  "matched_count": 1,
+  "attempted_count": 1,
+  "imported_count": 0,
+  "birdnet_completed_count": 0,
+  "failed_count": 1,
+  "skipped_duplicates_count": 0,
+  "missing_metadata_count": 0,
+  "invalid_files_count": 0,
+  "failed_recordings": [
+    {
+      "xc_id": "149604",
+      "filename": "XC149604-Prinia_gracilis-FL song Chhari Lake 30Jan13 LS113488.mp3",
+      "path": "staging_xc149604\\XC149604-Prinia_gracilis-FL song Chhari Lake 30Jan13 LS113488.mp3",
+      "reason": "BirdNET analysis failed: Pipeline process '0ab2c-Producer-0' failed: ValueError: invalid number of data points (0) specified\n\nAnalysis was cancelled. Please check the logs: C:\\Users\\ZAID\\AppData\\Local\\Temp\\birdnet_session_0ab2c8c1172f6d24.log"
+    }
+  ],
+  "skipped_duplicates": [],
+  "missing_metadata": [],
+  "invalid_files": [],
+  "imported_recordings": []
+}

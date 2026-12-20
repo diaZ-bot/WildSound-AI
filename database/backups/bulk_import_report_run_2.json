@@ -1,0 +1,70 @@
+{
+  "run_id": 2,
+  "mode": "import",
+  "status": "completed",
+  "backup_path": "C:\\Users\\ZAID\\Downloads\\gamedev\\asip\\wildsound_ai\\database\\backups\\wildsound_before_bulk_20261215_225107.db",
+  "audio_dir": "C:\\Users\\ZAID\\Downloads\\gamedev\\asip\\wildsound_ai\\data\\xeno_canto\\audio",
+  "metadata_csv": "C:\\Users\\ZAID\\Downloads\\gamedev\\asip\\wildsound_ai\\data\\xeno_canto\\audio\\metadata.csv",
+  "total_audio_files": 241,
+  "metadata_records_found": 240,
+  "matched_count": 239,
+  "attempted_count": 3,
+  "imported_count": 3,
+  "birdnet_completed_count": 3,
+  "failed_count": 0,
+  "skipped_duplicates_count": 0,
+  "missing_metadata_count": 1,
+  "invalid_files_count": 1,
+  "failed_recordings": [],
+  "skipped_duplicates": [],
+  "missing_metadata": [
+    {
+      "xc_id": "946525",
+      "filename": "XC946525-240119_MixPre-036-Polyplectron-bicalcaratum-Khari-Seijusa-Road-Pakke-TR-Arunachal-edited.wav",
+      "path": "C:\\Users\\ZAID\\Downloads\\gamedev\\asip\\wildsound_ai\\data\\xeno_canto\\audio\\Polyplectron_bicalcaratum\\XC946525-240119_MixPre-036-Polyplectron-bicalcaratum-Khari-Seijusa-Road-Pakke-TR-Arunachal-edited.wav",
+      "relative_path": "Polyplectron_bicalcaratum\\XC946525-240119_MixPre-036-Polyplectron-bicalcaratum-Khari-Seijusa-Road-Pakke-TR-Arunachal-edited.wav",
+      "reason": "XC ID '946525' not found in metadata.csv."
+    }
+  ],
+  "invalid_files": [
+    {
+      "xc_id": "604990",
+      "filename": "XC604990-Common Hill-Partridge (Arborophila torqueola) #1.mp3",
+      "path": "C:\\Users\\ZAID\\Downloads\\gamedev\\asip\\wildsound_ai\\data\\xeno_canto\\audio\\invalid_audio\\XC604990-Common Hill-Partridge (Arborophila torqueola) #1.mp3",
+      "relative_path": "invalid_audio\\XC604990-Common Hill-Partridge (Arborophila torqueola) #1.mp3",
+      "reason": "File resides in invalid_audio quarantine directory (corrupt MPEG header)."
+    }
+  ],
+  "imported_recordings": [
+    {
+      "recording_id": 12,
+      "recording_code": "XC-95807",
+      "xc_id": "95807",
+      "filename": "norther pintailsd.mp3",
+      "source_species": "Northern Pintail",
+      "birdnet_top_species": "Green-winged Teal",
+      "birdnet_confidence": 0.3063,
+      "csv_path": "C:\\Users\\ZAID\\Downloads\\gamedev\\asip\\wildsound_ai\\uploads\\birdnet_outputs\\XC-95807_xc_95807_norther_pintailsd_birdnet.csv"
+    },
+    {
+      "recording_id": 13,
+      "recording_code": "XC-568941",
+      "xc_id": "568941",
+      "filename": "XC568941-b02c.mp3",
+      "source_species": "Indian Spot-billed Duck",
+      "birdnet_top_species": "Indian Peafowl",
+      "birdnet_confidence": 0.9444,
+      "csv_path": "C:\\Users\\ZAID\\Downloads\\gamedev\\asip\\wildsound_ai\\uploads\\birdnet_outputs\\XC-568941_xc_568941_XC568941-b02c_birdnet.csv"
+    },
+    {
+      "recording_id": 14,
+      "recording_code": "XC-571156",
+      "xc_id": "571156",
+      "filename": "XC571156-Duck-Indian-Spot-billed-Anas-poecilorhyncha-Bhose-Dam--Chakan-20200624-025-RNP.mp3",
+      "source_species": "Indian Spot-billed Duck",
+      "birdnet_top_species": "Indian Spot-billed Duck",
+      "birdnet_confidence": 0.9787,
+      "csv_path": "C:\\Users\\ZAID\\Downloads\\gamedev\\asip\\wildsound_ai\\uploads\\birdnet_outputs\\XC-571156_xc_571156_XC571156-Duck-Indian-Spot-billed-Anas-poecilorhyncha-Bhose-Dam--Chakan-20200624-025-RNP_birdnet.csv"
+    }
+  ]
+}

@@ -1,0 +1,527 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="grid-sidebar-main">
+    <!-- Left Validation Queue -->
+    <aside class="card">
+        <div class="card-header">
+            <div>
+                <h2 class="card-title">Validation Queue</h2>
+                <p class="card-subtitle">{{ recordings|length }} recording(s) matching filter</p>
+            </div>
+        </div>
+        <form method="GET" action="{{ url_for('validation_page') }}" class="stack-md" style="margin-bottom: 12px;">
+            <input class="input" type="search" name="search" value="{{ filters.search }}" placeholder="Filter code, title, species...">
+            <div style="display: flex; gap: 6px;">
+                <select class="select" name="status">
+                    <option value="">All Statuses</option>
+                    {% for st in ['pending', 'approved', 'corrected', 'uncertain', 'rejected', 'expert_review'] %}
+                    <option value="{{ st }}" {{ 'selected' if filters.status == st }}>{{ st.replace('_', ' ')|title }}</option>
+                    {% endfor %}
+                </select>
+                <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+            </div>
+        </form>
+
+        {% if recordings %}
+        <div class="queue-list">
+            {% for r in recordings %}
+            <a class="queue-item {{ 'selected' if selected and selected.id == r.id }}" href="{{ url_for('validation_page', recording_id=r.id, status=filters.status, search=filters.search) }}">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">
+                    <span class="mono" style="font-size: 11px; font-weight: 600;">{{ r.recording_code }}</span>
+                    <span class="badge badge-{{ r.validation_status }}">{{ r.validation_status.replace('_', ' ')|title }}</span>
+                </div>
+                <div style="font-weight: 600; margin-top: 3px;">{{ r.title }}</div>
+                <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 2px;">
+                    {{ r.validated_species_name or r.predicted_species_name or 'Unclassified' }}
+                    {% if r.predicted_confidence %}&middot; {{ (r.predicted_confidence * 100)|round(0)|int }}%{% endif %}
+                </div>
+            </a>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <h4>Queue is empty</h4>
+            <p>No recordings match this status filter.</p>
+        </div>
+        {% endif %}
+    </aside>
+
+    <!-- Right Scientific Review Workbench -->
+    <section class="stack-lg">
+        {% if selected %}
+        {% set ns = namespace(prev_id=None, next_id=None, found=False) %}
+        {% for item in recordings %}
+            {% if ns.found and ns.next_id is none %}
+                {% set ns.next_id = item.id %}
+            {% endif %}
+            {% if item.id == selected.id %}
+                {% set ns.found = True %}
+            {% elif not ns.found %}
+                {% set ns.prev_id = item.id %}
+            {% endif %}
+        {% endfor %}
+
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                        <span class="mono badge {{ 'badge-demo' if selected.is_demo else 'badge-approved' }}">{{ selected.recording_code }}</span>
+                        <span class="badge badge-{{ selected.validation_status }}">{{ selected.validation_status.replace('_', ' ')|title }}</span>
+                        <h2 class="card-title" style="font-size: 17px;">{{ selected.title }}</h2>
+                    </div>
+                    <p class="card-subtitle" style="margin-top: 4px;">
+                        {{ selected.location }} &middot; {{ selected.recorded_date }} &middot; {{ "%.2f"|format(selected.duration_seconds) }}s
+                    </p>
+                </div>
+                <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                    {% if ns.prev_id %}
+                    <a class="btn btn-secondary btn-sm" href="{{ url_for('validation_page', recording_id=ns.prev_id, status=filters.status, search=filters.search) }}">&larr; Prev</a>
+                    {% endif %}
+                    {% if ns.next_id %}
+                    <a class="btn btn-secondary btn-sm" href="{{ url_for('validation_page', recording_id=ns.next_id, status=filters.status, search=filters.search) }}">Next &rarr;</a>
+                    {% endif %}
+                    <a class="btn btn-soft btn-sm" href="{{ url_for('analysis_page', recording_id=selected.id) }}">Spectrogram</a>
+                </div>
+            </div>
+
+            <!-- Inline Audio Studio Player -->
+            <div class="audio-player-bar" id="validation-player">
+                <button type="button" class="btn btn-primary btn-sm" data-audio-play>Play</button>
+                <button type="button" class="btn btn-secondary btn-sm mono" data-audio-back>-3s</button>
+                <button type="button" class="btn btn-secondary btn-sm mono" data-audio-fwd>+3s</button>
+                <input type="range" class="scrubber" data-audio-seek min="0" max="100" step="0.1" value="0" aria-label="Audio Playback Position">
+                <select class="select" data-audio-speed aria-label="Playback speed" style="width: auto; padding: 5px 8px; font-size: 12px;">
+                    <option value="0.5">0.5x</option>
+                    <option value="1" selected>1.0x</option>
+                    <option value="1.5">1.5x</option>
+                </select>
+                <span class="mono" style="font-size: 12px; min-width: 112px; text-align: right;" data-audio-time>00:00.0 / 00:00.0</span>
+                <audio preload="metadata" data-duration="{{ selected.duration_seconds }}" src="{{ url_for('serve_upload', filename=selected.filename) }}"></audio>
+            </div>
+
+            <!-- Human Label vs Original Prediction Summary -->
+            <div class="grid-3" style="margin-top: 14px;">
+                <div class="result-kpi">
+                    <div class="result-kpi-label">Original Model Prediction</div>
+                    <div class="result-kpi-val">{{ selected.predicted_species_name or 'None' }}</div>
+                    <div class="mono" style="font-size: 11.5px; color: var(--text-muted);">
+                        {{ ((selected.predicted_confidence * 100)|round(1) ~ '% confidence') if selected.predicted_confidence else 'N/A' }}
+                    </div>
+                </div>
+                <div class="result-kpi">
+                    <div class="result-kpi-label">Human-Reviewed Label</div>
+                    <div class="result-kpi-val" style="color: var(--emerald-400);">{{ selected.validated_species_name or 'Pending Review' }}</div>
+                    <div style="font-size: 11.5px; color: var(--text-muted);">Status: {{ selected.validation_status.replace('_', ' ')|title }}</div>
+                </div>
+                <div class="result-kpi">
+                    <div class="result-kpi-label">Ground-Truth Reference</div>
+                    <div class="result-kpi-val">{{ selected.ground_truth_species_name or 'Unassigned' }}</div>
+                    <div style="font-size: 11.5px; color: var(--text-muted);">Field-verified standard</div>
+                </div>
+            </div>
+
+            {% if selected.source_metadata %}
+            <div style="margin-top: 14px; padding: 11px 14px; background: var(--bg-elevated); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); font-size: 12px; color: var(--text-secondary); display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+                <div>
+                    <strong style="color: var(--text-primary);">Xeno-canto Source Attribution (XC-{{ selected.source_metadata.source_recording_id }}):</strong>
+                    {{ selected.source_metadata.common_name or 'Unknown' }} (<em>{{ selected.source_metadata.scientific_name or 'Unknown' }}</em>)
+                    &middot; Recordist: {{ selected.source_metadata.recordist or 'Unknown' }}
+                    &middot; Quality: {{ selected.source_metadata.quality or '—' }}
+                    {% if selected.source_metadata.licence_url %}
+                    &middot; <a href="{{ selected.source_metadata.licence_url }}" target="_blank" rel="noopener">Licence</a>
+                    {% endif %}
+                    {% if selected.source_metadata.page_url %}
+                    &middot; <a href="{{ selected.source_metadata.page_url }}" target="_blank" rel="noopener">Xeno-canto Page</a>
+                    {% endif %}
+                </div>
+                {% if selected.source_metadata.common_name or selected.source_metadata.scientific_name %}
+                <button type="button" class="btn btn-secondary btn-sm" id="use-source-species-btn"
+                        data-common="{{ selected.source_metadata.common_name or selected.source_metadata.scientific_name }}"
+                        data-sci="{{ selected.source_metadata.scientific_name or selected.source_metadata.common_name }}">
+                    Use Source Species
+                </button>
+                {% endif %}
+            </div>
+            {% endif %}
+
+            <!-- Predicted & Alternative Candidates -->
+            <div style="margin-top: 18px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 8px; flex-wrap: wrap;">
+                    <h3 style="margin: 0; font-size: 14px;">Original Prediction &amp; Alternative Species</h3>
+                    <span class="badge {{ 'badge-demo' if (not selected.predictions or selected.predictions[0].is_demo_prediction) else 'badge-approved' }}">
+                        {{ 'BirdNET v3.0 (Original preserved on edit)' if (selected.predictions and not selected.predictions[0].is_demo_prediction) else 'Illustrative Demo (Original preserved on edit)' }}
+                    </span>
+                </div>
+                <div class="stack-md">
+                    {% for p in selected.predictions %}
+                    <div class="candidate-row {{ 'top-rank' if p.rank == 1 }}">
+                        <div>
+                            <div style="font-weight: 600;">
+                                {% if p.rank == 1 %}Top Prediction: {% else %}Alternative #{{ p.rank }}: {% endif %}
+                                {{ p.common_name }} <span style="font-weight: 400; font-style: italic; color: var(--text-muted);">({{ p.scientific_name }})</span>
+                            </div>
+                            <div style="margin-top: 6px; display: flex; flex-wrap: wrap; gap: 5px; align-items: center;">
+                                <button type="button" class="btn btn-secondary btn-sm jump-window-btn mono" data-start-sec="{{ p.play_start_sec }}" data-end-sec="{{ p.play_end_sec }}">
+                                    Play {{ p.play_start_timestamp }} – {{ p.play_end_timestamp }}
+                                </button>
+                                {% for w in p.detection_windows[:4] %}
+                                <button type="button" class="timestamp-chip jump-window-btn mono" style="cursor: pointer;" data-start-sec="{{ w.start_time_sec }}" data-end-sec="{{ w.end_time_sec }}">
+                                    {{ w.start_timestamp }}–{{ w.end_timestamp }} ({{ (w.confidence * 100)|round(1) }}%)
+                                </button>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 10px;">
+                            <span class="mono" style="font-weight: 700;">{{ (p.confidence * 100)|round(1) }}%</span>
+                            <button type="button" class="btn btn-soft btn-sm select-candidate-btn" data-species-id="{{ p.species_id }}">Use Label</button>
+                        </div>
+                    </div>
+                    {% else %}
+                    <div class="empty-state">No model predictions attached to this recording.</div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Human Validation Form -->
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <h3 class="card-title">Human Verification &amp; Label Correction</h3>
+                    <p class="card-subtitle">Logs every reviewer action in SQLite (<code>reviews</code>) while keeping original model predictions untouched.</p>
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm" id="toggle-add-species-btn">+ Register New Species</button>
+            </div>
+
+            <!-- Inline Quick Add Species Drawer -->
+            <div id="add-species-drawer" style="display: none; padding: 14px; background: var(--bg-elevated); border: 1px solid var(--emerald-border); border-radius: var(--radius-sm); margin-bottom: 16px;">
+                <div style="font-weight: 600; font-size: 12.5px; margin-bottom: 10px;">Register New Species in Catalog</div>
+                <div class="grid-3">
+                    <input class="input" id="new-sp-common" type="text" placeholder="Common name (e.g., Barn Swallow)">
+                    <input class="input" id="new-sp-sci" type="text" placeholder="Scientific name (e.g., Hirundo rustica)">
+                    <div style="display: flex; gap: 6px;">
+                        <select class="select" id="new-sp-group">
+                            <option value="Bird">Bird</option>
+                            <option value="Amphibian">Amphibian</option>
+                            <option value="Mammal">Mammal</option>
+                            <option value="Insect">Insect</option>
+                        </select>
+                        <button type="button" class="btn btn-primary btn-sm" id="save-new-species-btn">Add</button>
+                    </div>
+                </div>
+            </div>
+
+            <form id="validation-form" class="stack-md">
+                <div class="form-grid">
+                    <div class="form-field">
+                        <label class="form-label" for="reviewer-name">Reviewer Name *</label>
+                        <input class="input" id="reviewer-name" list="reviewer-options" required placeholder="Enter or select reviewer name" value="{{ reviewers[0].name if reviewers else 'Dr. Elena Vance' }}">
+                        <datalist id="reviewer-options">
+                            {% for rv in reviewers %}
+                            <option value="{{ rv.name }}">
+                            {% endfor %}
+                        </datalist>
+                    </div>
+
+                    <div class="form-field">
+                        <label class="form-label" for="corrected-species-id">Corrected Species Label (for Correct action)</label>
+                        <input class="input" type="search" id="corrected-species-filter" placeholder="Search 400+ species by common or scientific name..." style="margin-bottom: 6px; padding: 6px 10px; font-size: 12.5px;" aria-label="Filter corrected species options">
+                        <select class="select" id="corrected-species-id">
+                            <option value="">-- Select species if correcting --</option>
+                            {% for sp in species_list %}
+                            <option value="{{ sp.id }}" {{ 'selected' if selected.validated_species_id == sp.id }}>
+                                {{ sp.common_name }} ({{ sp.scientific_name }})
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="form-field full">
+                        <label class="form-label" for="reviewer-notes">Reviewer Notes</label>
+                        <textarea class="textarea" id="reviewer-notes" placeholder="Document acoustic cues, background noise, frequency range, or reason for escalation..."></textarea>
+                    </div>
+                </div>
+
+                <div style="display: flex; flex-wrap: wrap; gap: 10px; padding-top: 6px;">
+                    <button type="button" class="btn btn-primary" data-val-action="approve">Approve</button>
+                    <button type="button" class="btn btn-soft" data-val-action="correct">Correct Species</button>
+                    <button type="button" class="btn btn-warn" data-val-action="uncertain">Mark Uncertain</button>
+                    <button type="button" class="btn btn-danger" data-val-action="reject">Reject</button>
+                    <button type="button" class="btn btn-secondary" data-val-action="expert_review">Send for Expert Review</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Optional Independent Field Ground-Truth Tagging -->
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <h3 class="card-title">Independent Ground-Truth Reference Label (Optional)</h3>
+                    <p class="card-subtitle">Attach only when confirmed by independent field observation. Used strictly for scientific metrics in Dataset Analytics.</p>
+                </div>
+                <span class="schema-pill">Current: {{ selected.ground_truth_species_name or 'None assigned' }}</span>
+            </div>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+                <input class="input" type="search" id="gt-species-filter" placeholder="Filter species..." style="max-width: 210px; padding: 7px 10px; font-size: 12.5px;" aria-label="Filter ground-truth species options">
+                <select class="select" id="gt-species-select" style="max-width: 340px;">
+                    <option value="">-- No ground-truth label --</option>
+                    {% for sp in species_list %}
+                    <option value="{{ sp.id }}" {{ 'selected' if selected.ground_truth_species_id == sp.id }}>{{ sp.common_name }} ({{ sp.scientific_name }})</option>
+                    {% endfor %}
+                </select>
+                <button type="button" class="btn btn-secondary btn-sm" id="save-gt-btn">Save Ground Truth</button>
+            </div>
+        </div>
+
+        <!-- Review Audit History -->
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <h3 class="card-title">Review Audit History</h3>
+                    <p class="card-subtitle">Chronological log preserving original predictions and human corrections</p>
+                </div>
+            </div>
+            {% if selected.reviews %}
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Timestamp</th>
+                            <th>Reviewer</th>
+                            <th>Action</th>
+                            <th>Original Prediction</th>
+                            <th>Human Label</th>
+                            <th>Notes</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for rv in selected.reviews %}
+                        <tr>
+                            <td class="mono" style="font-size: 11.5px;">{{ rv.reviewed_at }}</td>
+                            <td style="font-weight: 600;">{{ rv.reviewer_name }}</td>
+                            <td><span class="badge badge-{{ rv.validation_status }}">{{ rv.action.replace('_', ' ')|title }}</span></td>
+                            <td>{{ rv.original_species_name or 'N/A' }}</td>
+                            <td>{{ rv.corrected_species_name or '—' }}</td>
+                            <td style="color: var(--text-secondary);">{{ rv.notes or '—' }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="empty-state">
+                <h4>No reviews recorded yet</h4>
+                <p>Use one of the validation actions above to record the first human verification.</p>
+            </div>
+            {% endif %}
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <h4>No recording selected</h4>
+            <p>Select a recording from the queue or upload one in Recording Library.</p>
+        </div>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if selected %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const recId = {{ selected.id }};
+    const valPlayer = WildSound.initAudioPlayer(document.getElementById("validation-player"));
+
+    document.querySelectorAll(".jump-window-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            if (!valPlayer) return;
+            valPlayer.playSegment(Number(btn.dataset.startSec || 0), Number(btn.dataset.endSec || 0));
+        });
+    });
+
+    const correctedSelect = document.getElementById("corrected-species-id");
+    const gtSelect = document.getElementById("gt-species-select");
+
+    document.getElementById("use-source-species-btn")?.addEventListener("click", async (e) => {
+        const btn = e.currentTarget;
+        const common = (btn.dataset.common || "").trim();
+        const sci = (btn.dataset.sci || "").trim();
+        const match = Array.from(correctedSelect.options).find((opt) =>
+            opt.text.toLowerCase().includes(common.toLowerCase()) ||
+            (sci && opt.text.toLowerCase().includes(sci.toLowerCase()))
+        );
+        if (match) {
+            correctedSelect.value = match.value;
+            WildSound.showToast(`Selected source species: ${common}`);
+            return;
+        }
+        try {
+            const res = await fetch("/api/species", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ common_name: common, scientific_name: sci, taxonomic_group: "Bird" }),
+            });
+            const body = await res.json();
+            if (!res.ok) throw new Error(body.error || "Could not register source species.");
+            const opt = new Option(`${body.species.common_name} (${body.species.scientific_name})`, body.species.id, true, true);
+            correctedSelect.add(opt);
+            gtSelect.add(new Option(`${body.species.common_name} (${body.species.scientific_name})`, body.species.id));
+            WildSound.showToast(`Registered and selected ${body.species.common_name}.`);
+        } catch (err) {
+            WildSound.showToast(err.message, "error");
+        }
+    });
+
+    document.querySelectorAll(".select-candidate-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+            correctedSelect.value = btn.dataset.speciesId;
+            WildSound.showToast("Candidate selected in Corrected Species dropdown.");
+        });
+    });
+
+    const toggleSpBtn = document.getElementById("toggle-add-species-btn");
+    const spDrawer = document.getElementById("add-species-drawer");
+    toggleSpBtn?.addEventListener("click", () => {
+        spDrawer.style.display = spDrawer.style.display === "none" ? "block" : "none";
+    });
+
+    document.getElementById("save-new-species-btn")?.addEventListener("click", async () => {
+        const common = document.getElementById("new-sp-common").value.trim();
+        const sci = document.getElementById("new-sp-sci").value.trim();
+        const group = document.getElementById("new-sp-group").value;
+        if (!common || !sci) {
+            WildSound.showToast("Enter both common name and scientific name.", "error");
+            return;
+        }
+        try {
+            const res = await fetch("/api/species", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ common_name: common, scientific_name: sci, taxonomic_group: group }),
+            });
+            const body = await res.json();
+            if (!res.ok) throw new Error(body.error || "Could not add species.");
+            const opt = new Option(`${body.species.common_name} (${body.species.scientific_name})`, body.species.id, true, true);
+            correctedSelect.add(opt);
+            gtSelect.add(new Option(`${body.species.common_name} (${body.species.scientific_name})`, body.species.id));
+            syncSpeciesFilters?.();
+            spDrawer.style.display = "none";
+            WildSound.showToast(`Added ${body.species.common_name} to catalog.`);
+        } catch (err) {
+            WildSound.showToast(err.message, "error");
+        }
+    });
+
+    document.querySelectorAll("[data-val-action]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+            const action = btn.dataset.valAction;
+            const reviewerName = document.getElementById("reviewer-name").value.trim();
+            const correctedId = correctedSelect.value;
+            const notes = document.getElementById("reviewer-notes").value.trim();
+
+            if (!reviewerName) {
+                WildSound.showToast("Please enter a reviewer name.", "error");
+                return;
+            }
+            if (action === "correct" && !correctedId) {
+                WildSound.showToast("Please choose a corrected species label first.", "error");
+                return;
+            }
+            if (action === "reject") {
+                const confirmed = await WildSound.confirmDialog({
+                    title: "Reject AI Prediction?",
+                    message: "This marks the prediction as rejected and logs your decision in the audit trail.",
+                    confirmText: "Reject Prediction",
+                    danger: true,
+                });
+                if (!confirmed) return;
+            }
+
+            btn.disabled = true;
+            try {
+                const res = await fetch(`/api/recordings/${recId}/validate`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        action,
+                        reviewer_name: reviewerName,
+                        corrected_species_id: action === "correct" ? Number(correctedId) : null,
+                        notes,
+                    }),
+                });
+                const body = await res.json();
+                if (!res.ok) throw new Error(body.error || "Failed to save validation.");
+                WildSound.showToast(`Validation saved (${action.replace("_", " ")}).`);
+                setTimeout(() => window.location.reload(), 500);
+            } catch (err) {
+                WildSound.showToast(err.message, "error");
+                btn.disabled = false;
+            }
+        });
+    });
+
+    function bindSelectFilter(inputEl, selectEl) {
+        if (!inputEl || !selectEl) return () => {};
+        let cached = Array.from(selectEl.options).map((o) => ({ value: o.value, text: o.text }));
+        function refreshCache() {
+            const existing = new Set(cached.map((c) => `${c.value}|${c.text}`));
+            Array.from(selectEl.options).forEach((o) => {
+                const key = `${o.value}|${o.text}`;
+                if (!existing.has(key)) {
+                    cached.push({ value: o.value, text: o.text });
+                    existing.add(key);
+                }
+            });
+        }
+        function applyFilter() {
+            const q = inputEl.value.trim().toLowerCase();
+            const currentVal = selectEl.value;
+            selectEl.innerHTML = "";
+            cached.forEach((item, idx) => {
+                if (idx === 0 || !q || item.text.toLowerCase().includes(q) || item.value === currentVal) {
+                    const o = new Option(item.text, item.value, false, item.value === currentVal);
+                    selectEl.add(o);
+                }
+            });
+        }
+        inputEl.addEventListener("input", applyFilter);
+        return () => {
+            refreshCache();
+            applyFilter();
+        };
+    }
+
+    const refreshCorrectedFilter = bindSelectFilter(document.getElementById("corrected-species-filter"), correctedSelect);
+    const refreshGtFilter = bindSelectFilter(document.getElementById("gt-species-filter"), gtSelect);
+    function syncSpeciesFilters() {
+        refreshCorrectedFilter();
+        refreshGtFilter();
+    }
+
+    const saveGtBtn = document.getElementById("save-gt-btn");
+    if (saveGtBtn) {
+        saveGtBtn.addEventListener("click", async () => {
+            const gtVal = gtSelect.value;
+            saveGtBtn.disabled = true;
+            try {
+                const res = await fetch(`/api/recordings/${recId}/ground-truth`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        ground_truth_species_id: gtVal ? Number(gtVal) : null,
+                    }),
+                });
+                const body = await res.json();
+                if (!res.ok) throw new Error(body.error || "Could not update ground truth.");
+                WildSound.showToast("Ground-truth reference updated.");
+                setTimeout(() => window.location.reload(), 450);
+            } catch (err) {
+                WildSound.showToast(err.message, "error");
+                saveGtBtn.disabled = false;
+            }
+        });
+    }
+});
+</script>
+{% endif %}
+{% endblock %}

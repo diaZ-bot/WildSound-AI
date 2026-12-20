@@ -1,0 +1,769 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="stack-lg">
+    <!-- Upload & BirdNET Analysis Workspace -->
+    <section class="card" id="upload-panel">
+        <div class="card-header" style="margin-bottom: 0;">
+            <div>
+                <h2 class="card-title">Upload &amp; Analyze Acoustic Recording</h2>
+                <p class="card-subtitle">Supported formats: WAV, MP3, FLAC, OGG, M4A (max {{ max_upload_mb }} MB). Audio is stored locally, indexed in SQLite, and processed via {{ 'BirdNET v3.0' if classifier_backend == 'birdnet' else 'Demo Classifier' }}.</p>
+            </div>
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                <span class="badge {{ 'badge-approved' if classifier_backend == 'birdnet' else 'badge-demo' }}">
+                    {{ 'BirdNET v3.0 Active' if classifier_backend == 'birdnet' else 'Demo Classifier Active' }}
+                </span>
+                <button type="button" class="btn btn-primary btn-sm" id="toggle-upload-panel-btn" aria-expanded="{{ 'true' if (upload_error or upload_result) else 'false' }}">
+                    {{ 'Hide Upload Form' if (upload_error or upload_result) else '+ Upload Recording' }}
+                </button>
+            </div>
+        </div>
+
+        <div id="upload-panel-body" style="{{ 'margin-top: 16px;' if (upload_error or upload_result) else 'display: none; margin-top: 16px;' }}">
+        <!-- Persistent Inline Error Banner (metadata preserved on failure) -->
+        <div id="upload-error-box" class="alert-box error" style="{{ '' if upload_error else 'display: none;' }} margin-bottom: 16px;" role="alert">
+            <div>
+                <strong>Analysis / Upload Failed</strong>
+                <div id="upload-error-text" style="margin-top: 3px;">{{ upload_error or '' }}</div>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="dismiss-error-btn" aria-label="Dismiss error">Dismiss</button>
+        </div>
+
+        <form id="upload-form" method="POST" action="{{ url_for('recordings_page') }}" enctype="multipart/form-data" class="stack-md" novalidate>
+            <div class="form-section-title">1. Audio Source</div>
+            <div class="dropzone" id="upload-dropzone" tabindex="0" role="button" aria-label="Drop audio file here or click to browse">
+                <input type="file" id="audio-file-input" name="audio_file" accept=".wav,.mp3,.flac,.ogg,.m4a" hidden>
+                <div class="dropzone-icon" aria-hidden="true">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                        <polyline points="17 8 12 3 7 8"/>
+                        <line x1="12" y1="3" x2="12" y2="15"/>
+                    </svg>
+                </div>
+                <div style="font-weight: 600; color: var(--text-primary); margin-bottom: 4px;">
+                    Drag &amp; drop an acoustic recording here, or click to browse
+                </div>
+                <div id="selected-file-label" class="mono" style="font-size: 12px; color: var(--text-muted);">
+                    No file selected yet &middot; WAV, MP3, FLAC, OGG, M4A
+                </div>
+            </div>
+
+            <div class="form-section-title">2. Site &amp; Temporal Metadata</div>
+            <div class="form-grid">
+                <div class="form-field">
+                    <label class="form-label" for="rec-title">Recording Title</label>
+                    <input class="input" id="rec-title" name="title" type="text" value="{{ form_values.title if form_values else '' }}" placeholder="e.g., Woodland Dawn Transect 09 (optional)">
+                </div>
+                <div class="form-field">
+                    <label class="form-label" for="rec-location">Recording Location *</label>
+                    <input class="input" id="rec-location" name="location" type="text" required value="{{ form_values.location if form_values else '' }}" placeholder="e.g., Wytham Woods — Plot C2">
+                </div>
+                <div class="form-field">
+                    <label class="form-label" for="rec-date">Recording Date *</label>
+                    <input class="input" id="rec-date" name="recorded_date" type="date" required value="{{ form_values.recorded_date if form_values and form_values.recorded_date else today_iso }}">
+                </div>
+                <div class="form-field">
+                    <label class="form-label" for="rec-habitat">Habitat Type</label>
+                    <input class="input" id="rec-habitat" name="habitat" type="text" value="{{ form_values.habitat if form_values else '' }}" placeholder="e.g., Deciduous Canopy / Wetland Edge">
+                </div>
+            </div>
+
+            <div class="form-section-title">3. Coordinates &amp; Field Telemetry (Optional)</div>
+            <div class="form-grid">
+                <div class="form-field">
+                    <label class="form-label" for="rec-lat">Latitude</label>
+                    <input class="input" id="rec-lat" name="latitude" type="number" step="any" value="{{ form_values.latitude if form_values else '' }}" placeholder="e.g., 51.0684">
+                </div>
+                <div class="form-field">
+                    <label class="form-label" for="rec-lon">Longitude</label>
+                    <input class="input" id="rec-lon" name="longitude" type="number" step="any" value="{{ form_values.longitude if form_values else '' }}" placeholder="e.g., 4.2370">
+                </div>
+                <div class="form-field">
+                    <label class="form-label" for="rec-device">Recorder / Microphone</label>
+                    <input class="input" id="rec-device" name="device_info" type="text" value="{{ form_values.device_info if form_values else '' }}" placeholder="e.g., AudioMoth v1.2 (22.05 kHz)">
+                </div>
+                <div class="form-field">
+                    <label class="form-label" for="rec-notes">Field Notes</label>
+                    <input class="input" id="rec-notes" name="notes" type="text" value="{{ form_values.notes if form_values else '' }}" placeholder="Weather, wind interference, visual observations">
+                </div>
+            </div>
+
+            <!-- Live Upload + BirdNET Loading Panel -->
+            <div id="upload-progress-wrap" style="display: none;">
+                <div class="loading-panel">
+                    <span class="spinner" aria-hidden="true"></span>
+                    <div style="flex: 1;">
+                        <div style="display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 600;">
+                            <span id="upload-status-text">Uploading audio recording...</span>
+                            <span id="upload-pct-text" class="mono">0%</span>
+                        </div>
+                        <div class="progress-track" style="margin-top: 6px;">
+                            <div class="progress-fill" id="upload-progress-bar" style="width: 0%;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; padding-top: 4px;">
+                <button type="button" class="btn btn-secondary" id="upload-reset-btn">Clear Form</button>
+                <button type="submit" class="btn btn-primary" id="upload-submit-btn">Upload &amp; Analyze Audio</button>
+            </div>
+        </form>
+
+        <!-- Inline BirdNET Result Card -->
+        <div id="upload-result-panel" class="analysis-result-card" style="{{ '' if upload_result else 'display: none;' }} margin-top: 18px;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap;">
+                <div>
+                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                        <span class="badge badge-approved" id="res-status-badge">
+                            {{ 'BirdNET Analysis Completed' if upload_result and upload_result.analysis_status == 'completed' else 'No Detections Above Threshold' }}
+                        </span>
+                        <span class="mono" id="res-rec-code" style="font-size: 12px; color: var(--text-muted);">{{ upload_result.recording.recording_code if upload_result else '' }}</span>
+                    </div>
+                    <h3 id="res-title" style="margin: 6px 0 2px; font-size: 16px;">{{ upload_result.recording.title if upload_result else '' }}</h3>
+                    <div id="res-model-line" style="font-size: 12px; color: var(--text-secondary);">
+                        {% if upload_result %}Engine: {{ upload_result.model_name }} {{ upload_result.model_version }}{% endif %}
+                    </div>
+                </div>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap;" id="res-action-links">
+                    {% if upload_result %}
+                    <a class="btn btn-soft btn-sm" href="{{ url_for('analysis_page', recording_id=upload_result.recording.id) }}">Inspect Spectrogram</a>
+                    <a class="btn btn-primary btn-sm" href="{{ url_for('validation_page', recording_id=upload_result.recording.id) }}">Validate Species</a>
+                    {% if upload_result.csv_filename %}
+                    <a class="btn btn-secondary btn-sm" href="{{ url_for('serve_upload', filename=upload_result.csv_filename) }}" download>Download BirdNET CSV</a>
+                    {% endif %}
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="result-kpi-grid">
+                <div class="result-kpi">
+                    <div class="result-kpi-label">Species Detected</div>
+                    <div class="result-kpi-val" id="res-species">{{ upload_result.summary.species_detected if upload_result else '—' }}</div>
+                    <div id="res-sci" style="font-size: 11.5px; font-style: italic; color: var(--text-muted);">{{ upload_result.summary.scientific_name if upload_result else '' }}</div>
+                </div>
+                <div class="result-kpi">
+                    <div class="result-kpi-label">Confidence Score</div>
+                    <div class="result-kpi-val mono" id="res-confidence">{{ ((upload_result.summary.confidence * 100)|round(1) ~ '%') if upload_result else '—' }}</div>
+                    <div class="confidence-bar" style="margin-top: 6px; width: 100%;"><span id="res-conf-bar" style="width: {{ ((upload_result.summary.confidence * 100)|round(1)) if upload_result else 0 }}%;"></span></div>
+                </div>
+                <div class="result-kpi">
+                    <div class="result-kpi-label">Detection Timestamps</div>
+                    <div class="result-kpi-val mono" id="res-timestamps">{{ (upload_result.summary.start_timestamp ~ ' – ' ~ upload_result.summary.end_timestamp) if upload_result else '—' }}</div>
+                    <div id="res-det-count" style="font-size: 11.5px; color: var(--text-muted);">{{ (upload_result.summary.total_detections ~ ' segment detection(s)') if upload_result else '' }}</div>
+                </div>
+                <div class="result-kpi">
+                    <div class="result-kpi-label">Analysis Status</div>
+                    <div class="result-kpi-val" id="res-analysis-status">{{ upload_result.analysis_status.replace('_', ' ')|title if upload_result else '—' }}</div>
+                    <div style="font-size: 11.5px; color: var(--text-muted);">Stored in SQLite</div>
+                </div>
+            </div>
+
+            <div style="margin-top: 14px;">
+                <div style="font-size: 11.5px; font-weight: 600; color: var(--text-secondary); margin-bottom: 8px;">Detected Time Windows</div>
+                <div id="res-segments-list" style="display: flex; flex-wrap: wrap; gap: 8px;">
+                    {% if upload_result %}
+                        {% for det in upload_result.raw_detections or upload_result.predictions %}
+                        <span class="timestamp-chip mono">
+                            <strong>{{ det.common_name }}</strong>
+                            <span>{{ det.start_timestamp }}–{{ det.end_timestamp }}</span>
+                            <span>({{ (det.confidence * 100)|round(1) }}%)</span>
+                        </span>
+                        {% endfor %}
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        </div>
+    </section>
+
+    <!-- Recording Browser -->
+    <section class="card">
+        <div class="card-header">
+            <div>
+                <h2 class="card-title">Recording Library</h2>
+                <p class="card-subtitle">Filter by species or status, preview audio inline, or switch between Table and Card views</p>
+            </div>
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <span class="mono" id="library-count-label" style="font-size: 12px; color: var(--text-muted);">{{ recordings|length }} recording(s)</span>
+                <div class="theme-switcher" role="group" aria-label="View mode">
+                    <button type="button" class="theme-btn active" id="view-table-btn">Table</button>
+                    <button type="button" class="theme-btn" id="view-cards-btn">Cards</button>
+                </div>
+            </div>
+        </div>
+
+        <form method="GET" action="{{ url_for('recordings_page') }}" class="filter-bar">
+            <input class="input" type="search" name="search" value="{{ filters.search }}" placeholder="Search code, title, location, species...">
+            <select class="select" name="species_id">
+                <option value="">All Species</option>
+                {% for sp in species_list %}
+                <option value="{{ sp.id }}" {{ 'selected' if filters.species_id == sp.id|string }}>{{ sp.common_name }}</option>
+                {% endfor %}
+            </select>
+            <select class="select" name="status">
+                <option value="">All Statuses</option>
+                {% for st in ['pending', 'approved', 'corrected', 'uncertain', 'rejected', 'expert_review'] %}
+                <option value="{{ st }}" {{ 'selected' if filters.status == st }}>{{ st.replace('_', ' ')|title }}</option>
+                {% endfor %}
+            </select>
+            <select class="select" name="sort">
+                <option value="date_desc" {{ 'selected' if filters.sort == 'date_desc' }}>Newest Date</option>
+                <option value="date_asc" {{ 'selected' if filters.sort == 'date_asc' }}>Oldest Date</option>
+                <option value="confidence_desc" {{ 'selected' if filters.sort == 'confidence_desc' }}>Highest Confidence</option>
+                <option value="uploaded_desc" {{ 'selected' if filters.sort == 'uploaded_desc' }}>Recently Uploaded</option>
+            </select>
+            <div style="display: flex; gap: 6px;">
+                <button type="submit" class="btn btn-primary btn-sm">Apply</button>
+                <a href="{{ url_for('recordings_page') }}" class="btn btn-secondary btn-sm">Reset</a>
+            </div>
+        </form>
+
+        <!-- Table View -->
+        <div class="table-wrap" id="library-table-wrap" style="{{ '' if recordings else 'display: none;' }}">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Code &amp; Origin</th>
+                        <th>Recording &amp; Metadata</th>
+                        <th>Signal</th>
+                        <th>Species Prediction / Label</th>
+                        <th>Status</th>
+                        <th>Preview</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="library-tbody">
+                    {% for r in recordings %}
+                    <tr data-recording-row="{{ r.id }}">
+                        <td class="mono" style="font-weight: 600;">
+                            {{ r.recording_code }}
+                            <div style="margin-top: 4px;">
+                                {% if r.is_demo %}
+                                    <span class="badge badge-demo">Demo Sample</span>
+                                {% else %}
+                                    <span class="badge badge-approved">User Upload</span>
+                                {% endif %}
+                            </div>
+                        </td>
+                        <td>
+                            <div style="font-weight: 600;">{{ r.title }}</div>
+                            <div style="font-size: 12px; color: var(--text-secondary);">{{ r.location }}</div>
+                            <div style="font-size: 11px; color: var(--text-muted);">{{ r.recorded_date }}{% if r.habitat %} &middot; {{ r.habitat }}{% endif %}</div>
+                        </td>
+                        <td class="mono" style="font-size: 11.5px;">
+                            {{ r.file_format|upper }} &middot; {{ "%.2f"|format(r.duration_seconds) }}s<br>
+                            <span style="color: var(--text-muted);">{{ r.sample_rate }} Hz</span>
+                        </td>
+                        <td>
+                            {% if r.validated_species_name %}
+                                <div style="font-weight: 600; color: var(--emerald-400);">{{ r.validated_species_name }}</div>
+                                <div style="font-size: 11px; color: var(--text-muted);">AI: {{ r.predicted_species_name or 'N/A' }}</div>
+                            {% elif r.predicted_species_name %}
+                                <div style="font-weight: 600;">{{ r.predicted_species_name }}</div>
+                                <div style="font-size: 11px; color: var(--text-muted);">
+                                    {{ (r.predicted_confidence * 100)|round(1) }}% {{ 'demo' if r.is_demo_prediction else 'BirdNET v3.0' }}
+                                </div>
+                            {% else %}
+                                <span style="color: var(--text-muted);">No detections</span>
+                            {% endif %}
+                        </td>
+                        <td><span class="badge badge-{{ r.validation_status }}">{{ r.validation_status.replace('_', ' ')|title }}</span></td>
+                        <td>
+                            <audio controls preload="none" style="height: 30px; width: 170px;" src="{{ url_for('serve_upload', filename=r.filename) }}"></audio>
+                        </td>
+                        <td>
+                            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                                <a class="btn btn-soft btn-sm" href="{{ url_for('analysis_page', recording_id=r.id) }}">Analyze</a>
+                                <a class="btn btn-secondary btn-sm" href="{{ url_for('validation_page', recording_id=r.id) }}">Validate</a>
+                                <button type="button" class="btn btn-danger btn-sm" data-delete-id="{{ r.id }}" data-delete-code="{{ r.recording_code }}">Delete</button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Card Grid View -->
+        <div id="library-cards-wrap" class="recording-cards-grid" style="display: none;">
+            {% for r in recordings %}
+            <article class="rec-card" data-recording-card="{{ r.id }}">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                    <span class="mono" style="font-size: 11.5px; font-weight: 600;">{{ r.recording_code }}</span>
+                    <div style="display: flex; gap: 6px;">
+                        <span class="badge {{ 'badge-demo' if r.is_demo else 'badge-approved' }}">{{ 'Demo' if r.is_demo else 'Uploaded' }}</span>
+                        <span class="badge badge-{{ r.validation_status }}">{{ r.validation_status.replace('_', ' ')|title }}</span>
+                    </div>
+                </div>
+                <div>
+                    <div style="font-weight: 700; font-size: 14px;">{{ r.title }}</div>
+                    <div style="font-size: 12px; color: var(--text-secondary);">{{ r.location }}</div>
+                    <div class="mono" style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">{{ r.recorded_date }} &middot; {{ r.file_format|upper }} &middot; {{ "%.2f"|format(r.duration_seconds) }}s</div>
+                </div>
+                <div style="padding: 8px 10px; background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm);">
+                    <div style="font-size: 10.5px; text-transform: uppercase; color: var(--text-muted); font-weight: 700;">Species Label</div>
+                    <div style="font-weight: 600; margin-top: 2px;">
+                        {{ r.validated_species_name or r.predicted_species_name or 'No detections' }}
+                    </div>
+                    {% if r.predicted_confidence %}
+                    <div style="font-size: 11px; color: var(--text-muted);">
+                        {{ (r.predicted_confidence * 100)|round(1) }}% {{ 'demo' if r.is_demo_prediction else 'BirdNET v3.0' }}
+                    </div>
+                    {% endif %}
+                </div>
+                <audio controls preload="none" style="width: 100%; height: 32px;" src="{{ url_for('serve_upload', filename=r.filename) }}"></audio>
+                <div style="display: flex; gap: 6px; margin-top: auto;">
+                    <a class="btn btn-soft btn-sm" style="flex: 1;" href="{{ url_for('analysis_page', recording_id=r.id) }}">Analyze</a>
+                    <a class="btn btn-secondary btn-sm" style="flex: 1;" href="{{ url_for('validation_page', recording_id=r.id) }}">Validate</a>
+                </div>
+            </article>
+            {% endfor %}
+        </div>
+
+        {% if recordings %}
+        <div class="pagination-bar" id="library-pagination">
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                <span class="mono" id="pagination-summary" style="font-size: 12px; color: var(--text-muted);"></span>
+                <select class="select" id="page-size-select" style="width: auto; padding: 4px 10px; font-size: 12px;" aria-label="Rows per page">
+                    <option value="25" selected>25 / page</option>
+                    <option value="50">50 / page</option>
+                    <option value="100">100 / page</option>
+                    <option value="999999">All</option>
+                </select>
+            </div>
+            <div style="display: flex; align-items: center; gap: 6px;">
+                <button type="button" class="btn btn-secondary btn-sm" id="page-prev-btn">Prev</button>
+                <span class="mono" id="page-num-label" style="font-size: 12px; color: var(--text-secondary); padding: 0 6px;">Page 1</span>
+                <button type="button" class="btn btn-secondary btn-sm" id="page-next-btn">Next</button>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if not recordings %}
+        <div class="empty-state" id="library-empty-state">
+            <h4>No matching recordings found</h4>
+            <p>Try clearing your search filters or upload a new audio recording above.</p>
+        </div>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const MAX_MB = {{ max_upload_mb }};
+    const ALLOWED = ["wav", "mp3", "flac", "ogg", "m4a"];
+
+    const dropzone = document.getElementById("upload-dropzone");
+    const fileInput = document.getElementById("audio-file-input");
+    const fileLabel = document.getElementById("selected-file-label");
+    const form = document.getElementById("upload-form");
+    const submitBtn = document.getElementById("upload-submit-btn");
+    const resetBtn = document.getElementById("upload-reset-btn");
+    const progressWrap = document.getElementById("upload-progress-wrap");
+    const progressBar = document.getElementById("upload-progress-bar");
+    const pctText = document.getElementById("upload-pct-text");
+    const statusText = document.getElementById("upload-status-text");
+
+    const errorBox = document.getElementById("upload-error-box");
+    const errorText = document.getElementById("upload-error-text");
+    const dismissErrorBtn = document.getElementById("dismiss-error-btn");
+    const resultPanel = document.getElementById("upload-result-panel");
+
+    // Collapsible Upload Panel
+    const uploadPanelBody = document.getElementById("upload-panel-body");
+    const toggleUploadBtn = document.getElementById("toggle-upload-panel-btn");
+    function setUploadPanelOpen(open) {
+        if (!uploadPanelBody || !toggleUploadBtn) return;
+        uploadPanelBody.style.display = open ? "block" : "none";
+        toggleUploadBtn.setAttribute("aria-expanded", open ? "true" : "false");
+        toggleUploadBtn.textContent = open ? "Hide Upload Form" : "+ Upload Recording";
+    }
+    toggleUploadBtn?.addEventListener("click", () => {
+        const isOpen = uploadPanelBody.style.display !== "none";
+        setUploadPanelOpen(!isOpen);
+    });
+    if (window.location.hash === "#upload-panel") {
+        setUploadPanelOpen(true);
+    }
+
+    // Table / Card View Toggle & Client-Side Pagination
+    const viewTableBtn = document.getElementById("view-table-btn");
+    const viewCardsBtn = document.getElementById("view-cards-btn");
+    const tableWrap = document.getElementById("library-table-wrap");
+    const cardsWrap = document.getElementById("library-cards-wrap");
+    const tbody = document.getElementById("library-tbody");
+    const pagePrevBtn = document.getElementById("page-prev-btn");
+    const pageNextBtn = document.getElementById("page-next-btn");
+    const pageSizeSelect = document.getElementById("page-size-select");
+    const pageSummary = document.getElementById("pagination-summary");
+    const pageNumLabel = document.getElementById("page-num-label");
+
+    let currentPage = 1;
+    let pageSize = Number(pageSizeSelect?.value || 25);
+
+    function applyPagination(targetPage) {
+        const rows = tbody ? Array.from(tbody.querySelectorAll("tr[data-recording-row]")) : [];
+        const cards = cardsWrap ? Array.from(cardsWrap.querySelectorAll("article[data-recording-card]")) : [];
+        const total = Math.max(rows.length, cards.length);
+        const totalPages = Math.max(1, Math.ceil(total / pageSize));
+        currentPage = Math.max(1, Math.min(targetPage ?? currentPage, totalPages));
+
+        const startIdx = (currentPage - 1) * pageSize;
+        const endIdx = startIdx + pageSize;
+
+        rows.forEach((tr, idx) => {
+            tr.style.display = idx >= startIdx && idx < endIdx ? "" : "none";
+        });
+        cards.forEach((card, idx) => {
+            card.style.display = idx >= startIdx && idx < endIdx ? "" : "none";
+        });
+
+        const countEl = document.getElementById("library-count-label");
+        if (countEl) countEl.textContent = `${total} recording(s)`;
+
+        if (pageSummary) {
+            const shownStart = total === 0 ? 0 : startIdx + 1;
+            const shownEnd = Math.min(endIdx, total);
+            pageSummary.textContent = `Showing ${shownStart}–${shownEnd} of ${total}`;
+        }
+        if (pageNumLabel) pageNumLabel.textContent = `Page ${currentPage} / ${totalPages}`;
+        if (pagePrevBtn) pagePrevBtn.disabled = currentPage <= 1;
+        if (pageNextBtn) pageNextBtn.disabled = currentPage >= totalPages;
+    }
+
+    pagePrevBtn?.addEventListener("click", () => applyPagination(currentPage - 1));
+    pageNextBtn?.addEventListener("click", () => applyPagination(currentPage + 1));
+    pageSizeSelect?.addEventListener("change", () => {
+        pageSize = Number(pageSizeSelect.value || 25);
+        applyPagination(1);
+    });
+    applyPagination(1);
+
+    viewTableBtn?.addEventListener("click", () => {
+        viewTableBtn.classList.add("active");
+        viewCardsBtn.classList.remove("active");
+        if (tableWrap) tableWrap.style.display = "block";
+        if (cardsWrap) cardsWrap.style.display = "none";
+    });
+    viewCardsBtn?.addEventListener("click", () => {
+        viewCardsBtn.classList.add("active");
+        viewTableBtn.classList.remove("active");
+        if (tableWrap) tableWrap.style.display = "none";
+        if (cardsWrap) cardsWrap.style.display = "grid";
+    });
+
+    let selectedFile = null;
+
+    function showError(msg) {
+        errorText.textContent = msg;
+        errorBox.style.display = "flex";
+        errorBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        WildSound.showToast(msg, "error");
+    }
+
+    function hideError() {
+        errorBox.style.display = "none";
+        errorText.textContent = "";
+    }
+
+    dismissErrorBtn?.addEventListener("click", hideError);
+
+    function validateFile(file) {
+        if (!file) return "Please choose an audio file.";
+        const ext = (file.name.split(".").pop() || "").toLowerCase();
+        if (!ALLOWED.includes(ext)) {
+            return `Unsupported format '.${ext}'. Allowed: ${ALLOWED.join(", ").toUpperCase()}.`;
+        }
+        if (file.size <= 0) return "Selected file is empty (0 bytes).";
+        if (file.size > MAX_MB * 1024 * 1024) {
+            return `File size (${(file.size / 1048576).toFixed(1)} MB) exceeds ${MAX_MB} MB limit.`;
+        }
+        return null;
+    }
+
+    function setSelectedFile(file) {
+        const err = validateFile(file);
+        if (err) {
+            selectedFile = null;
+            fileInput.value = "";
+            fileLabel.textContent = "No valid file selected";
+            showError(err);
+            return;
+        }
+        hideError();
+        selectedFile = file;
+        fileLabel.textContent = `Selected: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+    }
+
+    dropzone.addEventListener("click", () => fileInput.click());
+    dropzone.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            fileInput.click();
+        }
+    });
+    fileInput.addEventListener("change", () => {
+        if (fileInput.files.length > 0) setSelectedFile(fileInput.files[0]);
+    });
+
+    ["dragenter", "dragover"].forEach((evt) => {
+        dropzone.addEventListener(evt, (e) => {
+            e.preventDefault();
+            dropzone.classList.add("drag-over");
+        });
+    });
+    ["dragleave", "drop"].forEach((evt) => {
+        dropzone.addEventListener(evt, (e) => {
+            e.preventDefault();
+            dropzone.classList.remove("drag-over");
+        });
+    });
+    dropzone.addEventListener("drop", (e) => {
+        const files = e.dataTransfer?.files;
+        if (files && files.length > 0) setSelectedFile(files[0]);
+    });
+
+    resetBtn.addEventListener("click", () => {
+        form.reset();
+        selectedFile = null;
+        fileInput.value = "";
+        fileLabel.textContent = "No file selected yet · WAV, MP3, FLAC, OGG, M4A";
+        progressWrap.style.display = "none";
+        hideError();
+    });
+
+    function escapeHtml(str) {
+        const div = document.createElement("div");
+        div.textContent = str == null ? "" : String(str);
+        return div.innerHTML;
+    }
+
+    function renderAnalysisResult(data) {
+        const rec = data.recording;
+        const summary = data.summary || {};
+        const confPct = Number((summary.confidence || 0) * 100).toFixed(1);
+        const completed = data.analysis_status === "completed";
+
+        const badge = document.getElementById("res-status-badge");
+        badge.className = `badge ${completed ? "badge-approved" : "badge-pending"}`;
+        badge.textContent = completed ? "BirdNET Analysis Completed" : "Completed (No Detections Above Threshold)";
+
+        document.getElementById("res-rec-code").textContent = rec.recording_code;
+        document.getElementById("res-title").textContent = rec.title;
+        document.getElementById("res-model-line").textContent = `Engine: ${data.model_name} ${data.model_version}`;
+        document.getElementById("res-species").textContent = summary.species_detected || "No detections";
+        document.getElementById("res-sci").textContent = summary.scientific_name || "";
+        document.getElementById("res-confidence").textContent = completed ? `${confPct}%` : "0.0%";
+        document.getElementById("res-conf-bar").style.width = `${completed ? confPct : 0}%`;
+        document.getElementById("res-timestamps").textContent = completed
+            ? `${summary.start_timestamp} – ${summary.end_timestamp}`
+            : "—";
+        document.getElementById("res-det-count").textContent = `${summary.total_detections || 0} segment detection(s)`;
+        document.getElementById("res-analysis-status").textContent = (data.analysis_status || "completed").replace("_", " ");
+
+        const linksEl = document.getElementById("res-action-links");
+        linksEl.innerHTML = `
+            <a class="btn btn-soft btn-sm" href="/analysis/${rec.id}">Inspect Spectrogram</a>
+            <a class="btn btn-primary btn-sm" href="/validation/${rec.id}">Validate Species</a>
+            ${data.csv_filename ? `<a class="btn btn-secondary btn-sm" href="/uploads/${encodeURIComponent(data.csv_filename)}" download>Download BirdNET CSV</a>` : ""}
+        `;
+
+        const segList = document.getElementById("res-segments-list");
+        const items = (data.raw_detections && data.raw_detections.length > 0) ? data.raw_detections : (data.predictions || []);
+        if (items.length === 0) {
+            segList.innerHTML = `<span style="font-size: 12px; color: var(--text-muted);">No species exceeded the minimum confidence threshold in this clip.</span>`;
+        } else {
+            segList.innerHTML = items.map((d) => `
+                <span class="timestamp-chip mono">
+                    <strong>${escapeHtml(d.common_name)}</strong>
+                    <span>${escapeHtml(d.start_timestamp)}–${escapeHtml(d.end_timestamp)}</span>
+                    <span>(${(Number(d.confidence) * 100).toFixed(1)}%)</span>
+                </span>
+            `).join("");
+        }
+
+        resultPanel.style.display = "block";
+        resultPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    function prependRecordingRow(rec) {
+        const emptyState = document.getElementById("library-empty-state");
+        if (tableWrap && viewTableBtn.classList.contains("active")) tableWrap.style.display = "block";
+        if (emptyState) emptyState.style.display = "none";
+
+        const confText = rec.predicted_confidence != null
+            ? `${(Number(rec.predicted_confidence) * 100).toFixed(1)}% ${rec.is_demo_prediction ? "demo" : "BirdNET v3.0"}`
+            : "";
+
+        if (tbody) {
+            const tr = document.createElement("tr");
+            tr.setAttribute("data-recording-row", rec.id);
+            tr.innerHTML = `
+                <td class="mono" style="font-weight: 600;">
+                    ${escapeHtml(rec.recording_code)}
+                    <div style="margin-top: 4px;"><span class="badge badge-approved">User Upload</span></div>
+                </td>
+                <td>
+                    <div style="font-weight: 600;">${escapeHtml(rec.title)}</div>
+                    <div style="font-size: 12px; color: var(--text-secondary);">${escapeHtml(rec.location)}</div>
+                    <div style="font-size: 11px; color: var(--text-muted);">${escapeHtml(rec.recorded_date)}${rec.habitat ? ` &middot; ${escapeHtml(rec.habitat)}` : ""}</div>
+                </td>
+                <td class="mono" style="font-size: 11.5px;">
+                    ${escapeHtml((rec.file_format || "").toUpperCase())} &middot; ${Number(rec.duration_seconds || 0).toFixed(2)}s<br>
+                    <span style="color: var(--text-muted);">${escapeHtml(rec.sample_rate)} Hz</span>
+                </td>
+                <td>
+                    ${rec.predicted_species_name
+                        ? `<div style="font-weight: 600;">${escapeHtml(rec.predicted_species_name)}</div><div style="font-size: 11px; color: var(--text-muted);">${escapeHtml(confText)}</div>`
+                        : `<span style="color: var(--text-muted);">No detections</span>`
+                    }
+                </td>
+                <td><span class="badge badge-${escapeHtml(rec.validation_status)}">${escapeHtml(rec.validation_status.replace("_", " "))}</span></td>
+                <td><audio controls preload="none" style="height: 30px; width: 170px;" src="/uploads/${encodeURIComponent(rec.filename)}"></audio></td>
+                <td>
+                    <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                        <a class="btn btn-soft btn-sm" href="/analysis/${rec.id}">Analyze</a>
+                        <a class="btn btn-secondary btn-sm" href="/validation/${rec.id}">Validate</a>
+                        <button type="button" class="btn btn-danger btn-sm" data-delete-id="${rec.id}" data-delete-code="${escapeHtml(rec.recording_code)}">Delete</button>
+                    </div>
+                </td>
+            `;
+            tbody.prepend(tr);
+            attachDeleteHandler(tr.querySelector("[data-delete-id]"));
+        }
+
+        if (cardsWrap) {
+            const card = document.createElement("article");
+            card.className = "recording-card";
+            card.setAttribute("data-recording-card", rec.id);
+            card.innerHTML = `
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                    <span class="mono" style="font-size: 12px; font-weight: 600;">${escapeHtml(rec.recording_code)}</span>
+                    <span class="badge badge-${escapeHtml(rec.validation_status)}">${escapeHtml(rec.validation_status.replace("_", " "))}</span>
+                </div>
+                <div>
+                    <div style="font-weight: 600; font-size: 14px;">${escapeHtml(rec.title)}</div>
+                    <div style="font-size: 12px; color: var(--text-muted);">${escapeHtml(rec.location)} &middot; ${escapeHtml(rec.recorded_date)}</div>
+                </div>
+                <div style="display: flex; justify-content: space-between; font-size: 11.5px; color: var(--text-secondary);">
+                    <span>${escapeHtml((rec.file_format || "").toUpperCase())} &middot; ${Number(rec.duration_seconds || 0).toFixed(2)}s</span>
+                    <span class="badge badge-approved">User Upload</span>
+                </div>
+                <div style="padding: 8px 10px; background: var(--surface-subtle); border: 1px solid var(--border); border-radius: var(--radius-xs);">
+                    <div style="font-size: 10.5px; color: var(--text-muted); text-transform: uppercase;">Species</div>
+                    <div style="font-weight: 600; font-size: 13px;">${escapeHtml(rec.predicted_species_name || "No detections")}</div>
+                    ${confText ? `<div style="font-size: 11px; color: var(--text-muted);">${escapeHtml(confText)}</div>` : ""}
+                </div>
+                <audio controls preload="none" style="width: 100%; height: 32px;" src="/uploads/${encodeURIComponent(rec.filename)}"></audio>
+                <div style="display: flex; gap: 6px; margin-top: auto;">
+                    <a class="btn btn-soft btn-sm" style="flex: 1;" href="/analysis/${rec.id}">Analyze</a>
+                    <a class="btn btn-secondary btn-sm" style="flex: 1;" href="/validation/${rec.id}">Validate</a>
+                </div>
+            `;
+            cardsWrap.prepend(card);
+        }
+
+        applyPagination(1);
+    }
+
+    function attachDeleteHandler(btn) {
+        if (!btn) return;
+        btn.addEventListener("click", async () => {
+            const id = btn.dataset.deleteId;
+            const code = btn.dataset.deleteCode;
+            const ok = await WildSound.confirmDialog({
+                title: `Delete ${code}?`,
+                message: "This permanently removes the audio file, predictions, and review history from SQLite.",
+                confirmText: "Delete Recording",
+                danger: true,
+            });
+            if (!ok) return;
+
+            try {
+                const res = await fetch(`/api/recordings/${id}`, { method: "DELETE" });
+                const body = await res.json();
+                if (!res.ok) throw new Error(body.error || "Delete failed");
+                WildSound.showToast(`Deleted ${code}.`);
+                document.querySelector(`[data-recording-row="${id}"]`)?.remove();
+                document.querySelector(`[data-recording-card="${id}"]`)?.remove();
+                applyPagination(currentPage);
+                WildSound.refreshNavCounts?.();
+            } catch (err) {
+                WildSound.showToast(err.message, "error");
+            }
+        });
+    }
+
+    document.querySelectorAll("[data-delete-id]").forEach(attachDeleteHandler);
+
+    form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        hideError();
+
+        const file = selectedFile || fileInput.files[0];
+        const err = validateFile(file);
+        if (err) {
+            showError(err);
+            return;
+        }
+        const locationVal = document.getElementById("rec-location").value.trim();
+        const dateVal = document.getElementById("rec-date").value.trim();
+        if (!locationVal || !dateVal) {
+            showError("Recording location and recording date are required.");
+            return;
+        }
+
+        const fd = new FormData(form);
+        fd.set("audio_file", file);
+
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Analyzing with BirdNET...";
+        progressWrap.style.display = "block";
+        progressBar.style.width = "0%";
+        pctText.textContent = "0%";
+        statusText.textContent = "Uploading audio recording...";
+
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", "/api/recordings/upload", true);
+        xhr.upload.onprogress = (evt) => {
+            if (evt.lengthComputable) {
+                const pct = Math.round((evt.loaded / evt.total) * 100);
+                progressBar.style.width = `${pct}%`;
+                pctText.textContent = `${pct}%`;
+                if (pct >= 100) {
+                    statusText.textContent = "Audio saved. Running BirdNET v3.0 analysis & parsing CSV output...";
+                }
+            }
+        };
+        xhr.onload = () => {
+            submitBtn.disabled = false;
+            submitBtn.textContent = "Upload & Analyze Audio";
+            progressWrap.style.display = "none";
+
+            try {
+                const data = JSON.parse(xhr.responseText);
+                if (xhr.status >= 200 && xhr.status < 300) {
+                    WildSound.showToast(`Uploaded ${data.recording.recording_code} — analysis complete.`);
+                    renderAnalysisResult(data);
+                    prependRecordingRow(data.recording);
+                    WildSound.refreshNavCounts?.();
+                } else {
+                    showError(data.error || `Upload failed (HTTP ${xhr.status}).`);
+                }
+            } catch {
+                showError(`Server returned an unexpected response (HTTP ${xhr.status}). Your form data was preserved.`);
+            }
+        };
+        xhr.onerror = () => {
+            submitBtn.disabled = false;
+            submitBtn.textContent = "Upload & Analyze Audio";
+            progressWrap.style.display = "none";
+            showError("Network error while communicating with Flask server. Your form data was preserved.");
+        };
+        xhr.send(fd);
+    });
+});
+</script>
+{% endblock %}

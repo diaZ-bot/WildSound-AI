@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ page_title }} — {{ app_name }}</title>
+    <script>
+        (function () {
+            try {
+                var mode = localStorage.getItem("wildsound_theme") || "light";
+                var theme = mode;
+                if (mode === "system") {
+                    theme = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+                }
+                document.documentElement.setAttribute("data-theme", theme);
+                document.documentElement.setAttribute("data-theme-mode", mode);
+            } catch (e) {}
+        })();
+    </script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="{{ url_for('static', filename='js/vendor/chart.umd.min.js') }}"></script>
+</head>
+<body>
+<div class="app-shell">
+    <!-- Collapsible Sidebar -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-brand">
+            <a class="brand-link" href="{{ url_for('landing_page') }}" title="Return to WildSound AI Intro">
+                <div class="brand-mark" aria-hidden="true">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                        <path d="M2 12h3l2-5 4 10 3-8 2 3h6"/>
+                    </svg>
+                </div>
+                <div class="brand-text">
+                    <div class="brand-title">{{ app_name }}</div>
+                    <div class="brand-sub">ASIP B11 &middot; Bioacoustics</div>
+                </div>
+            </a>
+            <button class="sidebar-collapse-btn" id="sidebar-collapse-btn" type="button" title="Collapse or expand sidebar" aria-label="Collapse or expand sidebar" aria-expanded="true" aria-controls="sidebar">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="15 18 9 12 15 6"/>
+                </svg>
+            </button>
+        </div>
+
+        <nav class="sidebar-nav" aria-label="Primary Navigation">
+            <div class="nav-section-label">Monitoring</div>
+            <a class="nav-link{% if active_page == 'home' %} active{% endif %}"{% if active_page == 'home' %} aria-current="page"{% endif %} href="{{ url_for('landing_page') }}" title="Intro / Home">
+                <span class="nav-link-main">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1V9.5z"/></svg>
+                    <span class="nav-label">Intro / Home</span>
+                </span>
+            </a>
+            <a class="nav-link{% if active_page == 'dashboard' %} active{% endif %}"{% if active_page == 'dashboard' %} aria-current="page"{% endif %} href="{{ url_for('dashboard_page') }}" title="Dashboard">
+                <span class="nav-link-main">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+                    <span class="nav-label">Dashboard</span>
+                </span>
+            </a>
+            <a class="nav-link{% if active_page == 'recordings' %} active{% endif %}"{% if active_page == 'recordings' %} aria-current="page"{% endif %} href="{{ url_for('recordings_page') }}" title="Recording Library">
+                <span class="nav-link-main">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+                    <span class="nav-label">Recording Library</span>
+                </span>
+                <span class="nav-count" id="nav-count-total" title="{{ nav_counts.total }} total recordings in SQLite" aria-label="{{ nav_counts.total }} total recordings">{{ nav_counts.total }}</span>
+            </a>
+            <a class="nav-link{% if active_page == 'analysis' %} active{% endif %}"{% if active_page == 'analysis' %} aria-current="page"{% endif %} href="{{ url_for('analysis_page') }}" title="Audio Analysis">
+                <span class="nav-link-main">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h2l2-4 3 8 3-11 3 13 2-6h5"/></svg>
+                    <span class="nav-label">Audio Analysis</span>
+                </span>
+            </a>
+            <a class="nav-link{% if active_page == 'validation' %} active{% endif %}"{% if active_page == 'validation' %} aria-current="page"{% endif %} href="{{ url_for('validation_page') }}" title="Species Validation">
+                <span class="nav-link-main">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                    <span class="nav-label">Species Validation</span>
+                </span>
+                <span class="nav-count pending" id="nav-count-pending" title="{{ nav_counts.pending }} recordings pending human validation" aria-label="{{ nav_counts.pending }} pending validation" style="{{ 'display: none;' if nav_counts.pending <= 0 else '' }}">{{ nav_counts.pending }}</span>
+            </a>
+
+            <div class="nav-section-label">Research &amp; Data</div>
+            <a class="nav-link{% if active_page == 'analytics' %} active{% endif %}"{% if active_page == 'analytics' %} aria-current="page"{% endif %} href="{{ url_for('analytics_page') }}" title="Dataset Analytics">
+                <span class="nav-link-main">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                    <span class="nav-label">Dataset Analytics</span>
+                </span>
+            </a>
+            <a class="nav-link{% if active_page == 'export' %} active{% endif %}"{% if active_page == 'export' %} aria-current="page"{% endif %} href="{{ url_for('export_page') }}" title="Export Centre">
+                <span class="nav-link-main">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    <span class="nav-label">Export Centre</span>
+                </span>
+            </a>
+            <a class="nav-link{% if active_page == 'bulk_import' %} active{% endif %}"{% if active_page == 'bulk_import' %} aria-current="page"{% endif %} href="{{ url_for('bulk_import_page') }}" title="Bulk Import">
+                <span class="nav-link-main">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                    <span class="nav-label">Bulk Import</span>
+                </span>
+            </a>
+            <a class="nav-link{% if active_page == 'about' %} active{% endif %}"{% if active_page == 'about' %} aria-current="page"{% endif %} href="{{ url_for('about_page') }}" title="About Project">
+                <span class="nav-link-main">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                    <span class="nav-label">About Project</span>
+                </span>
+            </a>
+        </nav>
+
+        <div class="sidebar-footer">
+            <div class="engine-card" title="{{ 'BirdNET v3.0 Engine Active' if classifier_backend == 'birdnet' else 'Demo Classifier Mode' }}">
+                <div class="engine-card-head">
+                    <span class="status-dot" aria-hidden="true"></span>
+                    <span class="engine-copy">{{ 'BirdNET v3.0 Engine' if classifier_backend == 'birdnet' else 'Demo Classifier' }}</span>
+                </div>
+                <div class="engine-copy" style="margin-top: 3px;">
+                    {{ 'PyTorch acoustic inference ready' if classifier_backend == 'birdnet' else 'Illustrative demo mode active' }}
+                </div>
+            </div>
+        </div>
+    </aside>
+    <div class="sidebar-backdrop" id="sidebar-backdrop" aria-hidden="true"></div>
+
+    <!-- Main Workspace -->
+    <div class="main-wrapper">
+        <header class="topbar">
+            <div class="topbar-left">
+                <button class="mobile-menu-btn" id="mobile-menu-btn" type="button" aria-label="Toggle Menu" aria-expanded="false" aria-controls="sidebar">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
+                    </svg>
+                </button>
+                <div>
+                    <div class="topbar-breadcrumb">WildSound AI &middot; Acoustic Species Monitoring</div>
+                    <h1 class="page-heading">{{ page_title }}</h1>
+                </div>
+            </div>
+
+            <div class="topbar-actions">
+                <!-- 3-Way Theme Switcher (Dark | Light | System) -->
+                <div class="theme-switcher" role="group" aria-label="Theme preference">
+                    <button type="button" class="theme-btn" data-theme-option="dark" title="Dark theme">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                        <span>Dark</span>
+                    </button>
+                    <button type="button" class="theme-btn" data-theme-option="light" title="Light theme">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/></svg>
+                        <span>Light</span>
+                    </button>
+                    <button type="button" class="theme-btn" data-theme-option="system" title="Match system theme">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+                        <span>System</span>
+                    </button>
+                </div>
+
+                <a class="btn btn-primary btn-sm" href="{{ url_for('recordings_page') }}#upload-panel">+ Upload Audio</a>
+            </div>
+        </header>
+
+        <main class="content-area">
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+</div>
+
+<!-- Toast Notification Container -->
+<div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+<!-- Confirmation Modal -->
+<div class="modal-backdrop" id="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
+    <div class="modal-dialog">
+        <h3 id="confirm-modal-title" style="margin: 0 0 8px; font-size: 15.5px;">Confirm Action</h3>
+        <p id="confirm-modal-msg" style="margin: 0 0 18px; color: var(--text-secondary); font-size: 13px;"></p>
+        <div style="display: flex; justify-content: flex-end; gap: 10px;">
+            <button type="button" class="btn btn-secondary" id="confirm-modal-cancel">Cancel</button>
+            <button type="button" class="btn btn-primary" id="confirm-modal-ok">Confirm</button>
+        </div>
+    </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

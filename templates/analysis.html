@@ -1,0 +1,471 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="grid-sidebar-main">
+    <!-- Left Recording Queue -->
+    <aside class="card">
+        <div class="card-header" style="margin-bottom: 10px;">
+            <div>
+                <h2 class="card-title">Acoustic Archive</h2>
+                <p class="card-subtitle">{{ recordings|length }} recording(s) available</p>
+            </div>
+        </div>
+        {% if recordings %}
+        <input class="input" type="search" id="archive-queue-filter" placeholder="Filter code, title, species..." style="margin-bottom: 10px; font-size: 12.5px; padding: 7px 10px;" aria-label="Filter acoustic archive">
+        <div class="queue-list" id="archive-queue-list">
+            {% for r in recordings %}
+            <a class="queue-item {{ 'selected' if selected and selected.id == r.id }}" href="{{ url_for('analysis_page', recording_id=r.id) }}">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                    <span class="mono" style="font-size: 11px; font-weight: 600;">{{ r.recording_code }}</span>
+                    <span class="badge badge-{{ r.validation_status }}">{{ r.validation_status.replace('_', ' ')|title }}</span>
+                </div>
+                <div style="font-weight: 600; margin-top: 4px;">{{ r.title }}</div>
+                <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 2px;">
+                    {{ r.validated_species_name or r.predicted_species_name or 'Unclassified' }} &middot; {{ "%.1f"|format(r.duration_seconds) }}s
+                </div>
+            </a>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <h4>No recordings available</h4>
+            <p>Upload an audio file in Recording Library first.</p>
+        </div>
+        {% endif %}
+    </aside>
+
+    <!-- Right Bioacoustic Analysis Workspace -->
+    <section class="stack-lg">
+        {% if selected %}
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                        <span class="mono badge {{ 'badge-demo' if selected.is_demo else 'badge-approved' }}">{{ selected.recording_code }}</span>
+                        <span class="badge badge-{{ selected.validation_status }}">{{ selected.validation_status.replace('_', ' ')|title }}</span>
+                        <h2 class="card-title" style="font-size: 17px;">{{ selected.title }}</h2>
+                    </div>
+                    <p class="card-subtitle" style="margin-top: 4px;">
+                        {{ selected.location }} &middot; Recorded {{ selected.recorded_date }}
+                        {% if selected.habitat %} &middot; {{ selected.habitat }}{% endif %}
+                    </p>
+                </div>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                    <button type="button" class="btn btn-secondary btn-sm" id="reclassify-btn" data-rec-id="{{ selected.id }}">
+                        {{ 'Run BirdNET Analysis' if classifier_backend == 'birdnet' else 'Re-run Demo Classifier' }}
+                    </button>
+                    <a class="btn btn-primary btn-sm" href="{{ url_for('validation_page', recording_id=selected.id) }}">Open in Validation</a>
+                </div>
+            </div>
+
+            <!-- Custom Audio Studio Transport Bar -->
+            <div class="audio-player-bar" id="analysis-player">
+                <button type="button" class="btn btn-primary btn-sm" data-audio-play>Play</button>
+                <button type="button" class="btn btn-secondary btn-sm mono" data-audio-back title="Seek back 3s">-3s</button>
+                <button type="button" class="btn btn-secondary btn-sm mono" data-audio-fwd title="Seek forward 3s">+3s</button>
+                <input type="range" class="scrubber" data-audio-seek min="0" max="100" step="0.1" value="0" aria-label="Audio Playback Position">
+                <select class="select" data-audio-speed aria-label="Playback speed" style="width: auto; padding: 5px 8px; font-size: 12px;">
+                    <option value="0.5">0.5x</option>
+                    <option value="0.75">0.75x</option>
+                    <option value="1" selected>1.0x</option>
+                    <option value="1.25">1.25x</option>
+                    <option value="1.5">1.5x</option>
+                </select>
+                <button type="button" class="btn btn-secondary btn-sm" data-audio-mute>Audio</button>
+                <span class="badge badge-approved mono" data-audio-segment-badge style="display: none;"></span>
+                <span class="mono" style="font-size: 12px; min-width: 112px; text-align: right;" data-audio-time>00:00.0 / 00:00.0</span>
+                <audio preload="metadata" data-duration="{{ selected.duration_seconds }}" src="{{ url_for('serve_upload', filename=selected.filename) }}"></audio>
+            </div>
+
+            <!-- Acoustic Signal Telemetry -->
+            <div class="grid-3" style="margin-top: 14px;">
+                <div class="result-kpi">
+                    <div class="result-kpi-label">Duration / Sample Rate</div>
+                    <div class="result-kpi-val mono" id="metric-sr">{{ "%.2f"|format(selected.duration_seconds) }}s &middot; {{ selected.sample_rate }} Hz</div>
+                </div>
+                <div class="result-kpi">
+                    <div class="result-kpi-label">Peak Frequency</div>
+                    <div class="result-kpi-val mono" id="metric-peak-freq">Computing...</div>
+                </div>
+                <div class="result-kpi">
+                    <div class="result-kpi-label">Spectral Centroid</div>
+                    <div class="result-kpi-val mono" id="metric-centroid">Computing...</div>
+                </div>
+                <div class="result-kpi">
+                    <div class="result-kpi-label">RMS Energy</div>
+                    <div class="result-kpi-val mono" id="metric-rms">Computing...</div>
+                </div>
+                <div class="result-kpi">
+                    <div class="result-kpi-label">Zero-Crossing Rate</div>
+                    <div class="result-kpi-val mono" id="metric-zcr">Computing...</div>
+                </div>
+                <div class="result-kpi">
+                    <div class="result-kpi-label">Signal Engine</div>
+                    <div class="result-kpi-val mono" id="metric-engine">Loading...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Synchronized Waveform & Spectrogram -->
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <h3 class="card-title">Waveform &amp; STFT Spectrogram</h3>
+                    <p class="card-subtitle">Real acoustic signal derived via Librosa &amp; NumPy. Shaded intervals highlight detected windows; click either plot to seek.</p>
+                </div>
+                <span id="analysis-loading" style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-muted);">
+                    <span class="spinner"></span> Computing STFT...
+                </span>
+            </div>
+
+            <div id="analysis-error" class="alert-box error" style="display: none;"></div>
+
+            <!-- Loading Skeletons -->
+            <div id="analysis-skeletons" class="stack-md">
+                <div class="skeleton" style="height: 200px;"></div>
+                <div class="skeleton" style="height: 280px;"></div>
+            </div>
+
+            <div id="analysis-visuals" class="stack-md" style="display: none;">
+                <div class="canvas-panel">
+                    <div class="canvas-head">
+                        <span>Amplitude Waveform (Min/Max Envelope + RMS Core)</span>
+                        <span class="mono" id="waveform-hover-readout" style="font-weight: 400; color: var(--text-muted);">Hover or click plot to seek</span>
+                    </div>
+                    <canvas id="waveform-canvas" class="viz-canvas" height="190"></canvas>
+                </div>
+
+                <div class="canvas-panel">
+                    <div class="canvas-head">
+                        <span>STFT Spectrogram (Frequency vs. Time, dB)</span>
+                        <span style="display: inline-flex; align-items: center; gap: 12px; flex-wrap: wrap; font-weight: 400; color: var(--text-muted);">
+                            <span class="mono" id="spec-hover-readout">Hover to inspect Hz / dB</span>
+                            <span class="colorbar-legend">
+                                <span class="mono">-80 dB</span>
+                                <span class="colorbar-ramp"></span>
+                                <span class="mono">0 dB</span>
+                            </span>
+                        </span>
+                    </div>
+                    <canvas id="spectrogram-canvas" class="viz-canvas" height="270"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Frequency Spectrum + BirdNET Species Predictions -->
+        <div class="grid-2">
+            <div class="card">
+                <div class="card-header">
+                    <div>
+                        <h3 class="card-title">Mean Frequency Spectrum</h3>
+                        <p class="card-subtitle">Energy distribution across frequencies (Hz vs. dB)</p>
+                    </div>
+                </div>
+                <div class="chart-box" style="height: 280px;">
+                    <canvas id="spectrum-chart"></canvas>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <div>
+                        <h3 class="card-title">Species Predictions</h3>
+                        <p class="card-subtitle">{{ selected.model_name or 'WildSound Classifier' }} &middot; Click a detection window to play</p>
+                    </div>
+                    {% if selected.predictions and not selected.predictions[0].is_demo_prediction %}
+                        <span class="badge badge-approved">BirdNET v3.0 Output</span>
+                    {% else %}
+                        <span class="badge badge-demo">Demonstration Data</span>
+                    {% endif %}
+                </div>
+
+                <div id="prediction-list" class="stack-md">
+                    {% if selected.predictions %}
+                        {% for p in selected.predictions %}
+                        <div class="candidate-row {{ 'top-rank' if p.rank == 1 }}">
+                            <div style="min-width: 0; flex: 1;">
+                                <div style="font-weight: 600;">#{{ p.rank }} {{ p.common_name }}</div>
+                                <div style="font-size: 11.5px; color: var(--text-muted); font-style: italic;">{{ p.scientific_name }} &middot; {{ p.taxonomic_group }}</div>
+                                <div style="margin-top: 7px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                                    <button type="button" class="btn btn-secondary btn-sm jump-window-btn mono" data-start-sec="{{ p.play_start_sec }}" data-end-sec="{{ p.play_end_sec }}">
+                                        Play {{ p.play_start_timestamp }} – {{ p.play_end_timestamp }}
+                                    </button>
+                                    <span style="font-size: 11px; color: var(--text-muted);">Best detection window</span>
+                                </div>
+                                {% if p.detection_windows %}
+                                <div style="margin-top: 8px;">
+                                    <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 4px;">Detection window(s) for {{ p.common_name }}:</div>
+                                    <div style="display: flex; flex-wrap: wrap; gap: 5px;">
+                                        {% for w in p.detection_windows[:8] %}
+                                        <button type="button"
+                                                class="timestamp-chip jump-window-btn mono"
+                                                style="{{ 'border-color: var(--emerald-border); color: var(--emerald-400);' if w.is_best else '' }}"
+                                                data-start-sec="{{ w.start_time_sec }}"
+                                                data-end-sec="{{ w.end_time_sec }}"
+                                                data-species-label="{{ p.common_name }}"
+                                                title="Play {{ w.start_timestamp }} to {{ w.end_timestamp }}">
+                                            <span>{{ w.start_timestamp }}–{{ w.end_timestamp }}</span>
+                                            <span>({{ (w.confidence * 100)|round(1) }}%)</span>
+                                        </button>
+                                        {% endfor %}
+                                        {% if p.detection_windows|length > 8 %}
+                                        <span class="mono" style="font-size: 11px; color: var(--text-muted); align-self: center;">+{{ p.detection_windows|length - 8 }} more</span>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                                {% endif %}
+                            </div>
+                            <div style="text-align: right; flex-shrink: 0;">
+                                <div class="mono" style="font-weight: 700; font-size: 14px;">{{ (p.confidence * 100)|round(1) }}%</div>
+                                <div class="confidence-bar" style="margin-top: 5px;"><span style="width: {{ (p.confidence * 100)|round(1) }}%;"></span></div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="empty-state">
+                            <h4>No predictions generated</h4>
+                            <p>Click the analysis button above to run species detection.</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Field Recording Metadata -->
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title">Field Recording Metadata</h3>
+                <span class="schema-pill">{{ selected.original_filename }}</span>
+            </div>
+            <div class="grid-3" style="font-size: 12.5px; color: var(--text-secondary);">
+                <div><strong style="color: var(--text-primary);">Location:</strong> {{ selected.location }}</div>
+                <div><strong style="color: var(--text-primary);">Coordinates:</strong> {{ selected.latitude ~ ', ' ~ selected.longitude if selected.latitude is not none and selected.longitude is not none else 'Not recorded' }}</div>
+                <div><strong style="color: var(--text-primary);">Habitat:</strong> {{ selected.habitat or 'Not specified' }}</div>
+                <div><strong style="color: var(--text-primary);">Device:</strong> {{ selected.device_info or 'Not specified' }}</div>
+                <div><strong style="color: var(--text-primary);">Format / Size:</strong> {{ selected.file_format|upper }} &middot; {{ (selected.file_size_bytes / 1024)|round(1) }} KB</div>
+                <div><strong style="color: var(--text-primary);">Notes:</strong> {{ selected.notes or 'None' }}</div>
+            </div>
+        </div>
+
+        {% if selected.source_metadata %}
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <h3 class="card-title">Xeno-canto Source Attribution &amp; Metadata</h3>
+                    <p class="card-subtitle">Preserved original archive metadata (kept separate from BirdNET predictions)</p>
+                </div>
+                <span class="badge badge-demo">XC-{{ selected.source_metadata.source_recording_id }}</span>
+            </div>
+            <div class="grid-3" style="font-size: 12.5px; color: var(--text-secondary);">
+                <div><strong style="color: var(--text-primary);">Source Species:</strong> {{ selected.source_metadata.common_name or 'Unknown' }} (<em>{{ selected.source_metadata.scientific_name or 'Unknown' }}</em>)</div>
+                <div><strong style="color: var(--text-primary);">Subspecies / Genus:</strong> {{ selected.source_metadata.subspecies or '—' }} / {{ selected.source_metadata.genus or '—' }}</div>
+                <div><strong style="color: var(--text-primary);">Recordist:</strong> {{ selected.source_metadata.recordist or 'Unknown' }}</div>
+                <div><strong style="color: var(--text-primary);">Country / Altitude:</strong> {{ selected.source_metadata.country or 'Unknown' }} &middot; {{ selected.source_metadata.altitude ~ ' m' if selected.source_metadata.altitude else 'Altitude unknown' }}</div>
+                <div><strong style="color: var(--text-primary);">Type / Quality:</strong> {{ selected.source_metadata.recording_type or 'Unknown' }} &middot; Quality {{ selected.source_metadata.quality or '—' }}</div>
+                <div><strong style="color: var(--text-primary);">Time / Equipment:</strong> {{ selected.source_metadata.recorded_time or 'Unknown' }} &middot; {{ selected.source_metadata.microphone or selected.source_metadata.equipment or 'Not specified' }}</div>
+                <div>
+                    <strong style="color: var(--text-primary);">Source Page:</strong>
+                    {% if selected.source_metadata.page_url %}
+                    <a href="{{ selected.source_metadata.page_url }}" target="_blank" rel="noopener">{{ selected.source_metadata.page_url }}</a>
+                    {% else %}—{% endif %}
+                </div>
+                <div>
+                    <strong style="color: var(--text-primary);">Licence:</strong>
+                    {% if selected.source_metadata.licence_url %}
+                    <a href="{{ selected.source_metadata.licence_url }}" target="_blank" rel="noopener">{{ selected.source_metadata.licence_url }}</a>
+                    {% else %}—{% endif %}
+                </div>
+                <div><strong style="color: var(--text-primary);">Sex / Stage:</strong> {{ selected.source_metadata.sex or 'Unknown' }} / {{ selected.source_metadata.life_stage or 'Unknown' }}</div>
+            </div>
+        </div>
+        {% endif %}
+        {% else %}
+        <div class="empty-state">
+            <h4>No recording selected</h4>
+            <p>Upload a recording in the Recording Library to inspect its waveform and spectrogram.</p>
+            <a class="btn btn-primary" href="{{ url_for('recordings_page') }}">Go to Recording Library</a>
+        </div>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if selected %}
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+    const recId = {{ selected.id }};
+    const predictions = {{ selected.predictions | tojson }};
+    const detections = predictions.flatMap((p) =>
+        (p.detection_windows && p.detection_windows.length > 0)
+            ? p.detection_windows
+            : [{ start_time_sec: p.play_start_sec, end_time_sec: p.play_end_sec }]
+    );
+    const waveformCanvas = document.getElementById("waveform-canvas");
+    const specCanvas = document.getElementById("spectrogram-canvas");
+    const loadingEl = document.getElementById("analysis-loading");
+    const skeletonsEl = document.getElementById("analysis-skeletons");
+    const visualsEl = document.getElementById("analysis-visuals");
+    const errorEl = document.getElementById("analysis-error");
+
+    let analysisData = null;
+    let lastProgress = 0;
+    let waveGeom = null;
+    let specGeom = null;
+
+    const queueFilter = document.getElementById("archive-queue-filter");
+    const queueList = document.getElementById("archive-queue-list");
+    queueFilter?.addEventListener("input", () => {
+        const q = queueFilter.value.trim().toLowerCase();
+        queueList?.querySelectorAll(".queue-item").forEach((item) => {
+            item.style.display = !q || item.textContent.toLowerCase().includes(q) ? "" : "none";
+        });
+    });
+
+    const jumpButtons = Array.from(document.querySelectorAll(".jump-window-btn"));
+    function clearPlayingWindowHighlight() {
+        jumpButtons.forEach((b) => b.classList.remove("playing"));
+    }
+
+    const player = WildSound.initAudioPlayer(
+        document.getElementById("analysis-player"),
+        (cur, total) => {
+            if (!analysisData) return;
+            lastProgress = total > 0 ? cur / total : 0;
+            waveGeom = WildSoundCharts.drawWaveform(waveformCanvas, analysisData.waveform, analysisData.duration_seconds, lastProgress, detections);
+            specGeom = WildSoundCharts.drawSpectrogram(specCanvas, analysisData.spectrogram, lastProgress);
+        },
+        (activeSeg) => {
+            if (!activeSeg) clearPlayingWindowHighlight();
+        }
+    );
+
+    jumpButtons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+            if (!player) return;
+            clearPlayingWindowHighlight();
+            btn.classList.add("playing");
+            const startSec = Number(btn.dataset.startSec || 0);
+            const endSec = Number(btn.dataset.endSec || 0);
+            const spLabel = btn.dataset.speciesLabel ? `${btn.dataset.speciesLabel} ` : "";
+            player.playSegment(startSec, endSec, `${spLabel}${startSec.toFixed(1)}s–${endSec.toFixed(1)}s`);
+        });
+    });
+
+    const waveReadout = document.getElementById("waveform-hover-readout");
+    const specReadout = document.getElementById("spec-hover-readout");
+
+    function attachSeekAndInspect(canvas, getGeom, defaultPadLeft, defaultPadRight, onMove) {
+        canvas.addEventListener("click", (e) => {
+            if (!analysisData || !player) return;
+            const rect = canvas.getBoundingClientRect();
+            const g = getGeom();
+            const padLeft = g ? g.padLeft : defaultPadLeft;
+            const padRight = g ? g.padRight : defaultPadRight;
+            const relX = e.clientX - rect.left - padLeft;
+            const plotW = Math.max(1, rect.width - padLeft - padRight);
+            const frac = Math.max(0, Math.min(1, relX / plotW));
+            player.seekToSeconds(frac * analysisData.duration_seconds);
+        });
+        canvas.addEventListener("mousemove", (e) => {
+            if (!analysisData) return;
+            const rect = canvas.getBoundingClientRect();
+            const g = getGeom();
+            if (!g) return;
+            const relX = e.clientX - rect.left - g.padLeft;
+            const relY = e.clientY - rect.top - g.padTop;
+            if (relX < 0 || relX > g.plotW || relY < 0 || relY > g.plotH) {
+                onMove(null);
+                return;
+            }
+            const tFrac = relX / Math.max(1, g.plotW);
+            const yFrac = 1 - (relY / Math.max(1, g.plotH));
+            onMove({ tFrac, yFrac });
+        });
+        canvas.addEventListener("mouseleave", () => onMove(null));
+    }
+
+    attachSeekAndInspect(waveformCanvas, () => waveGeom, 44, 12, (pos) => {
+        if (!waveReadout) return;
+        waveReadout.textContent = pos
+            ? `t = ${(pos.tFrac * analysisData.duration_seconds).toFixed(2)}s`
+            : "Hover or click plot to seek";
+    });
+
+    attachSeekAndInspect(specCanvas, () => specGeom, 58, 14, (pos) => {
+        if (!specReadout || !analysisData) return;
+        if (!pos) {
+            specReadout.textContent = "Hover to inspect Hz / dB";
+            return;
+        }
+        const spec = analysisData.spectrogram;
+        const sec = pos.tFrac * spec.duration_seconds;
+        const freqHz = pos.yFrac * spec.max_freq_hz;
+        const colIdx = Math.min(spec.cols - 1, Math.max(0, Math.floor(pos.tFrac * spec.cols)));
+        const rowIdx = Math.min(spec.rows - 1, Math.max(0, Math.floor(pos.yFrac * spec.rows)));
+        const db = spec.matrix?.[rowIdx]?.[colIdx];
+        const dbStr = typeof db === "number" ? ` · ${db.toFixed(1)} dB` : "";
+        specReadout.textContent = `t = ${sec.toFixed(2)}s · f = ${Math.round(freqHz)} Hz${dbStr}`;
+    });
+
+    function redrawCanvases() {
+        if (!analysisData) return;
+        waveGeom = WildSoundCharts.drawWaveform(waveformCanvas, analysisData.waveform, analysisData.duration_seconds, lastProgress, detections);
+        specGeom = WildSoundCharts.drawSpectrogram(specCanvas, analysisData.spectrogram, lastProgress);
+    }
+
+    try {
+        const res = await fetch(`/api/recordings/${recId}/analysis`);
+        const payload = await res.json();
+        loadingEl.style.display = "none";
+        skeletonsEl.style.display = "none";
+
+        if (!res.ok) {
+            errorEl.style.display = "flex";
+            errorEl.textContent = payload.error || "Unable to analyze audio file.";
+            return;
+        }
+
+        visualsEl.style.display = "flex";
+        analysisData = payload.analysis;
+        document.getElementById("metric-sr").textContent = `${analysisData.duration_seconds.toFixed(2)}s · ${analysisData.sample_rate} Hz`;
+        document.getElementById("metric-peak-freq").textContent = `${analysisData.peak_frequency_hz.toFixed(0)} Hz`;
+        document.getElementById("metric-centroid").textContent = `${analysisData.spectral_centroid_hz.toFixed(0)} Hz`;
+        document.getElementById("metric-rms").textContent = `${analysisData.rms_energy.toFixed(4)}`;
+        document.getElementById("metric-zcr").textContent = `${analysisData.zero_crossing_rate.toFixed(4)}`;
+        document.getElementById("metric-engine").textContent = `${analysisData.backend} + NumPy`;
+
+        redrawCanvases();
+        WildSoundCharts.renderFrequencySpectrum("spectrum-chart", analysisData.spectrum.frequencies_hz, analysisData.spectrum.magnitude_db);
+
+        window.addEventListener("resize", redrawCanvases);
+        window.addEventListener("wildsound:themechange", redrawCanvases);
+    } catch (err) {
+        loadingEl.style.display = "none";
+        skeletonsEl.style.display = "none";
+        errorEl.style.display = "flex";
+        errorEl.textContent = `Error loading audio analysis: ${err.message}`;
+    }
+
+    const reclassifyBtn = document.getElementById("reclassify-btn");
+    if (reclassifyBtn) {
+        reclassifyBtn.addEventListener("click", async () => {
+            reclassifyBtn.disabled = true;
+            const origText = reclassifyBtn.textContent;
+            reclassifyBtn.textContent = "Analyzing...";
+            try {
+                const res = await fetch(`/api/recordings/${recId}/classify`, { method: "POST" });
+                const body = await res.json();
+                if (!res.ok) throw new Error(body.error || "Classification failed.");
+                WildSound.showToast(body.message || "Predictions refreshed.");
+                setTimeout(() => window.location.reload(), 450);
+            } catch (err) {
+                WildSound.showToast(err.message, "error");
+                reclassifyBtn.disabled = false;
+                reclassifyBtn.textContent = origText;
+            }
+        });
+    }
+});
+</script>
+{% endif %}
+{% endblock %}

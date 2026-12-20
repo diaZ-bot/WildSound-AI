@@ -1,0 +1,91 @@
+========================================================================
+WILDSOUND AI — 50-RECORDING PROTOTYPE DATASET BIRDNET EVALUATION REPORT
+========================================================================
+Generated (UTC): 2026-12-16T11:20:41Z
+Database:        C:\Users\ZAID\Downloads\gamedev\asip\wildsound_ai\database\wildsound.db (read-only; is_demo_prediction = 0 only)
+Metadata CSV:    C:\Users\ZAID\Downloads\gamedev\asip\wildsound_ai\demo_dataset\metadata.csv
+
+DISCLAIMER: Source species labels in demo_dataset/metadata.csv are contributor-provided (Xeno-canto recordist identifications, which may reflect focal species amid multi-species chorus, background calls, or taxonomy conventions). This script measures label AGREEMENT between genuine BirdNET v3.0 predictions (is_demo_prediction = 0) and contributor-provided source metadata — it does NOT establish independent field ground-truth model accuracy.
+
+------------------------------------------------------------------------
+1. DATASET COVERAGE & DIAGNOSTICS
+------------------------------------------------------------------------
+Metadata rows found:     50
+Recordings evaluated:    50 / 50 (Exact 50 verified: True)
+Unique species covered:  28
+Missing metadata rows:   0
+Missing audio files:     0
+Missing BirdNET preds:   0
+
+------------------------------------------------------------------------
+2. OVERALL BIRDNET-TO-SOURCE AGREEMENT METRICS
+------------------------------------------------------------------------
+Top-1 Agreement:         39/50 (78.00%)
+Top-3 Agreement:         46/50 (92.00%)
+Top-5 Agreement:         46/50 (92.00%)
+Average Top-1 Conf:      0.9138 (91.38%)
+Median Top-1 Conf:       0.9718 (97.18%)
+
+------------------------------------------------------------------------
+3. PER-SPECIES AGREEMENT (ALL 28 SPECIES)
+------------------------------------------------------------------------
+Scientific Name                Common Name                   N     Top1     Top3     Top5  AvgConf
+--------------------------------------------------------------------------------------------------
+Anas acuta                     Northern Pintail              1 0/1 (   0%) 0/1 (   0%) 0/1 (   0%)  0.3063
+Anas poecilorhyncha            Indian Spot-billed Duck       2 1/2 (  50%) 2/2 ( 100%) 2/2 ( 100%)  0.9616
+Anser anser                    Greylag Goose                 1 0/1 (   0%) 1/1 ( 100%) 1/1 ( 100%)  0.8611
+Anser indicus                  Bar-headed Goose              2 2/2 ( 100%) 2/2 ( 100%) 2/2 ( 100%)  0.9632
+Arborophila atrogularis        White-cheeked Partridge       2 1/2 (  50%) 2/2 ( 100%) 2/2 ( 100%)  0.9638
+Arborophila mandellii          Chestnut-breasted Partridge   2 2/2 ( 100%) 2/2 ( 100%) 2/2 ( 100%)  0.9750
+Arborophila rufogularis        Rufous-throated Partridge     2 2/2 ( 100%) 2/2 ( 100%) 2/2 ( 100%)  0.9589
+Arborophila torqueola          Hill Partridge                2 2/2 ( 100%) 2/2 ( 100%) 2/2 ( 100%)  0.9718
+Catreus wallichii              Cheer Pheasant                2 2/2 ( 100%) 2/2 ( 100%) 2/2 ( 100%)  0.9973
+Dendrocygna javanica           Lesser Whistling Duck         2 2/2 ( 100%) 2/2 ( 100%) 2/2 ( 100%)  0.9285
+Ducula cuprea                  Malabar Imperial Pigeon       1 0/1 (   0%) 1/1 ( 100%) 1/1 ( 100%)  0.6061
+Galloperdix lunulata           Painted Spurfowl              2 2/2 ( 100%) 2/2 ( 100%) 2/2 ( 100%)  0.7179
+Galloperdix spadicea           Red Spurfowl                  2 1/2 (  50%) 2/2 ( 100%) 2/2 ( 100%)  0.9799
+Ithaginis cruentus             Blood Pheasant                2 2/2 ( 100%) 2/2 ( 100%) 2/2 ( 100%)  0.9648
+Lerwa lerwa                    Snow Partridge                2 2/2 ( 100%) 2/2 ( 100%) 2/2 ( 100%)  0.9945
+Lophophorus impejanus          Himalayan Monal               2 2/2 ( 100%) 2/2 ( 100%) 2/2 ( 100%)  0.9902
+Lophophorus sclateri           Sclater's Monal               1 0/1 (   0%) 0/1 (   0%) 0/1 (   0%)  0.5768
+Lophura leucomelanos           Kalij Pheasant                2 2/2 ( 100%) 2/2 ( 100%) 2/2 ( 100%)  0.9900
+Pavo cristatus                 Indian Peafowl                3 3/3 ( 100%) 3/3 ( 100%) 3/3 ( 100%)  0.9836
+Polyplectron bicalcaratum      Grey Peacock-Pheasant         2 2/2 ( 100%) 2/2 ( 100%) 2/2 ( 100%)  0.9844
+Prinia lepida                  Delicate Prinia               2 2/2 ( 100%) 2/2 ( 100%) 2/2 ( 100%)  0.9087
+Pucrasia macrolopha            Koklass Pheasant              2 1/2 (  50%) 2/2 ( 100%) 2/2 ( 100%)  0.9965
+Sarkidiornis melanotos         Knob-billed Duck              1 1/1 ( 100%) 1/1 ( 100%) 1/1 ( 100%)  0.6544
+Spatula querquedula            Garganey                      1 1/1 ( 100%) 1/1 ( 100%) 1/1 ( 100%)  0.9936
+Tadorna ferruginea             Ruddy Shelduck                2 1/2 (  50%) 2/2 ( 100%) 2/2 ( 100%)  0.9657
+Tragopan blythii               Blyth's Tragopan              2 2/2 ( 100%) 2/2 ( 100%) 2/2 ( 100%)  0.9795
+Tragopan melanocephalus        Western Tragopan              2 0/2 (   0%) 0/2 (   0%) 0/2 (   0%)  0.7150
+Tragopan satyra                Satyr Tragopan                1 1/1 ( 100%) 1/1 ( 100%) 1/1 ( 100%)  0.9268
+
+------------------------------------------------------------------------
+4. RECORDINGS WHERE TOP-1 DIFFERS FROM SOURCE LABEL (11)
+------------------------------------------------------------------------
+- XC95807 [XC-95807] | Source: Anas acuta (Northern Pintail) | Top-1: Anas crecca (Green-winged Teal, conf=0.3063) | Source in Top-5: ABSENT from Top-5
+- XC568941 [XC-568941] | Source: Anas poecilorhyncha (Indian Spot-billed Duck) | Top-1: Pavo cristatus (Indian Peafowl, conf=0.9444) | Source in Top-5: rank #3 (0.8798)
+- XC1071555 [XC-1071555] | Source: Anser anser (Greylag Goose) | Top-1: Motacilla citreola (Citrine Wagtail, conf=0.8611) | Source in Top-5: rank #2 (0.8565)
+- XC156567 [XC-156567] | Source: Arborophila atrogularis (White-cheeked Partridge) | Top-1: Arborophila crudigularis (Taiwan Partridge, conf=0.9617) | Source in Top-5: rank #2 (0.6925)
+- XC215865 [XC-215865] | Source: Ducula cuprea (Malabar Imperial Pigeon) | Top-1: Myophonus horsfieldii (Malabar Whistling Thrush, conf=0.6061) | Source in Top-5: rank #2 (0.5586)
+- XC473855 [XC-473855] | Source: Galloperdix spadicea (Red Spurfowl) | Top-1: Hypsipetes ganeesa (Square-tailed Bulbul, conf=0.9869) | Source in Top-5: rank #3 (0.7008)
+- XC156722 [XC-156722] | Source: Lophophorus sclateri (Sclater's Monal) | Top-1: Haliaeetus albicilla (White-tailed Eagle, conf=0.5768) | Source in Top-5: ABSENT from Top-5
+- XC407646 [XC-407646] | Source: Pucrasia macrolopha (Koklass Pheasant) | Top-1: Saxicola ferreus (Grey Bush Chat, conf=0.9971) | Source in Top-5: rank #2 (0.9879)
+- XC960252 [XC-960252] | Source: Tadorna ferruginea (Ruddy Shelduck) | Top-1: Ortygornis pondicerianus (Grey Francolin, conf=0.9861) | Source in Top-5: rank #3 (0.1789)
+- XC114304 [XC-114304] | Source: Tragopan melanocephalus (Western Tragopan) | Top-1: Felis catus (Domestic Cat, conf=0.6039) | Source in Top-5: ABSENT from Top-5
+- XC114354 [XC-114354] | Source: Tragopan melanocephalus (Western Tragopan) | Top-1: Psilopogon virens (Great Barbet, conf=0.8261) | Source in Top-5: ABSENT from Top-5
+
+------------------------------------------------------------------------
+5. RECORDINGS WHERE SOURCE SPECIES IS ABSENT FROM TOP-5 (4)
+------------------------------------------------------------------------
+- XC95807 [XC-95807] | Source: Anas acuta (Northern Pintail) | Top-5: #1 Anas crecca (Green-winged Teal: 0.3063) | #2 Tachybaptus ruficollis (Little Grebe: 0.1008)
+- XC156722 [XC-156722] | Source: Lophophorus sclateri (Sclater's Monal) | Top-5: #1 Haliaeetus albicilla (White-tailed Eagle: 0.5768) | #2 Podilymbus podiceps (Pied-billed Grebe: 0.3987) | #3 Haliaeetus leucocephalus (Bald Eagle: 0.1838) | #4 Penelope montagnii (Andean Guan: 0.1096)
+- XC114304 [XC-114304] | Source: Tragopan melanocephalus (Western Tragopan) | Top-5: #1 Felis catus (Domestic Cat: 0.6039) | #2 Alouatta palliata (Mantled Howler Monkey: 0.4651) | #3 Fringilla coelebs (Eurasian Chaffinch: 0.4025) | #4 Crypturellus cinereus (Cinereous Tinamou: 0.2706) | #5 Laniarius major (Tropical Boubou: 0.1991)
+- XC114354 [XC-114354] | Source: Tragopan melanocephalus (Western Tragopan) | Top-5: #1 Psilopogon virens (Great Barbet: 0.8261) | #2 Nyctidromus albicollis (Pauraque: 0.2714) | #3 Psilopogon asiaticus (Blue-throated Barbet: 0.2542) | #4 Tragopan satyra (Satyr Tragopan: 0.1700) | #5 Aythya collaris (Ring-necked Duck: 0.1447)
+
+------------------------------------------------------------------------
+6. GENERATED ARTIFACTS
+------------------------------------------------------------------------
+- C:\Users\ZAID\Downloads\gamedev\asip\wildsound_ai\demo_dataset\evaluation_report.csv
+- C:\Users\ZAID\Downloads\gamedev\asip\wildsound_ai\demo_dataset\evaluation_summary.json
+- C:\Users\ZAID\Downloads\gamedev\asip\wildsound_ai\demo_dataset\evaluation_report.txt

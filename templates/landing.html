@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WildSound AI — Discover the Voices of the Wild</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}">
+</head>
+<body class="landing-body">
+    <!-- Polished Dashboard Transition Curtain -->
+    <div class="ws-transition-curtain" id="ws-transition-curtain" aria-hidden="true">
+        <div class="ws-curtain-badge">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2 12h3l2-5 4 10 3-8 2 3h6"/></svg>
+            <span>Entering Research Dashboard...</span>
+        </div>
+    </div>
+
+    <!-- Top Floating Glass Navigation -->
+    <header class="ws-land-nav" id="landing-nav">
+        <a class="ws-land-brand" href="{{ url_for('landing_page') }}">
+            <span class="ws-brand-badge" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M2 12h3l2-5 4 10 3-8 2 3h6"/>
+                </svg>
+            </span>
+            <span>
+                <span class="ws-brand-name" style="display: block;">WildSound AI</span>
+                <span class="ws-brand-tag" style="display: block;">Bioacoustics Research</span>
+            </span>
+        </a>
+
+        <nav class="ws-nav-links" id="landing-nav-links" aria-label="Primary Navigation">
+            <a class="ws-nav-link active" aria-current="page" href="{{ url_for('landing_page') }}">Intro / Home</a>
+            <a class="ws-nav-link explore-transition-link" href="{{ url_for('dashboard_page') }}">Dashboard</a>
+            <a class="ws-nav-link" href="{{ url_for('recordings_page') }}">Recording Library</a>
+            <a class="ws-nav-link" href="{{ url_for('analysis_page') }}">Audio Analysis</a>
+            <a class="ws-nav-link" href="{{ url_for('validation_page') }}">Validation</a>
+            <a class="ws-nav-link" href="{{ url_for('analytics_page') }}">Analytics</a>
+            <a class="ws-nav-link" href="{{ url_for('export_page') }}">Export</a>
+        </nav>
+
+        <div style="display: flex; align-items: center; gap: 10px;">
+            <a class="ws-nav-cta explore-transition-link" href="{{ url_for('dashboard_page') }}">
+                Dashboard
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>
+                </svg>
+            </a>
+            <button type="button" class="ws-mobile-toggle" id="landing-mobile-btn" aria-label="Toggle Navigation" aria-expanded="false" aria-controls="landing-nav-links">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
+                </svg>
+            </button>
+        </div>
+        <div class="ws-scroll-progress" aria-hidden="true"></div>
+    </header>
+
+    <!-- Documentary Chapter Progress Rail -->
+    <nav class="ws-chapter-rail" aria-label="Story Chapters">
+        <a class="ws-rail-dot active" href="#section-hero" data-rail-target="section-hero" title="Intro"></a>
+        <a class="ws-rail-dot" href="#section-sound" data-rail-target="section-sound" title="The Sound of Nature"></a>
+        <a class="ws-rail-dot" href="#section-science" data-rail-target="section-science" title="The Science"></a>
+        <a class="ws-rail-dot" href="#section-research" data-rail-target="section-research" title="The Research"></a>
+        <a class="ws-rail-dot" href="#section-enter" data-rail-target="section-enter" title="Enter WildSound AI"></a>
+    </nav>
+
+    <main>
+        <!-- HERO: CINEMATIC INTRO -->
+        <section class="ws-hero" id="section-hero">
+            <div class="ws-hero-media" aria-hidden="true">
+                <img class="ws-hero-img" src="{{ url_for('static', filename='images/hero_bird_forest.jpg') }}" alt="">
+            </div>
+            <div class="ws-fog-layer" aria-hidden="true"></div>
+            <div class="ws-fog-layer fog-2" aria-hidden="true"></div>
+
+            <!-- Floating Atmospheric Particles -->
+            <div class="ws-particles" aria-hidden="true">
+                <span class="ws-particle" style="width: 4px; height: 4px; left: 14%; top: 28%; --dur: 15s; --dx: 24px; --dy: -40px;"></span>
+                <span class="ws-particle" style="width: 6px; height: 6px; left: 26%; top: 64%; --dur: 21s; --delay: -4s; --dx: -18px; --dy: -50px;"></span>
+                <span class="ws-particle" style="width: 3px; height: 3px; left: 42%; top: 22%; --dur: 18s; --delay: -2s; --dx: 16px; --dy: -34px;"></span>
+                <span class="ws-particle" style="width: 5px; height: 5px; left: 58%; top: 58%; --dur: 24s; --delay: -6s; --dx: -22px; --dy: -42px;"></span>
+                <span class="ws-particle" style="width: 4px; height: 4px; left: 72%; top: 26%; --dur: 19s; --delay: -8s; --dx: 20px; --dy: -28px;"></span>
+                <span class="ws-particle" style="width: 5px; height: 5px; left: 86%; top: 44%; --dur: 22s; --delay: -3s; --dx: -16px; --dy: -38px;"></span>
+            </div>
+
+            <!-- Animated Bird Silhouettes -->
+            <div class="ws-birds-layer" aria-hidden="true">
+                <div class="ws-bird" style="top: 21%; --glide-dur: 24s; --glide-delay: -3s;">
+                    <svg width="32" height="16" viewBox="0 0 36 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12 C9 4, 15 6, 18 11 C21 6, 27 4, 34 12"/></svg>
+                </div>
+                <div class="ws-bird" style="top: 30%; --glide-dur: 30s; --glide-delay: -13s;">
+                    <svg width="24" height="12" viewBox="0 0 36 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12 C9 4, 15 6, 18 11 C21 6, 27 4, 34 12"/></svg>
+                </div>
+                <div class="ws-bird" style="top: 15%; --glide-dur: 36s; --glide-delay: -22s;">
+                    <svg width="20" height="10" viewBox="0 0 36 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12 C9 4, 15 6, 18 11 C21 6, 27 4, 34 12"/></svg>
+                </div>
+            </div>
+
+            <div class="ws-hero-scrim" aria-hidden="true"></div>
+
+            <div class="ws-hero-inner">
+                <div class="ws-hero-copy">
+                    <div class="ws-hero-eyebrow">
+                        <span class="ws-pulse-dot" aria-hidden="true"></span>
+                        <span>AI-assisted Bioacoustic Research Platform</span>
+                    </div>
+
+                    <h1 class="ws-hero-title">Discover the Voices of the Wild.</h1>
+                    <p class="ws-hero-subtitle">Listen. Analyze. Identify.</p>
+                    <p class="ws-hero-support">Exploring biodiversity through AI-powered bird sound identification.</p>
+
+                    <div class="ws-hero-actions">
+                        <a class="ws-btn-explore explore-transition-link" id="explore-wildsound-btn" href="{{ url_for('dashboard_page') }}">
+                            <span>Explore Dashboard</span>
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>
+                            </svg>
+                        </a>
+                        <a class="ws-btn-secondary" href="#section-sound">See How It Works</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="ws-wave-stage" aria-hidden="true">
+                <canvas class="ws-wave-canvas" id="hero-waveform-canvas"></canvas>
+            </div>
+
+            <a class="ws-scroll-cue" href="#section-sound" aria-label="Scroll to The Sound of Nature">
+                <span class="landing-mono">Scroll</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </a>
+        </section>
+
+        <!-- SECTION A: THE SOUND OF NATURE -->
+        <section class="ws-story-section alt-forest" id="section-sound">
+            <div class="ws-section-inner">
+                <div class="ws-sound-grid">
+                    <div data-reveal>
+                        <div class="ws-section-kicker">01 &middot; The Sound of Nature</div>
+                        <h2 class="ws-section-heading">Every sound tells a story.</h2>
+                        <p class="ws-section-lead">
+                            Dense forests hide most wildlife from sight, yet every dawn chorus carries acoustic fingerprints of species presence, habitat health, and seasonal migration. WildSound AI turns complex natural soundscapes into measurable bioacoustic telemetry.
+                        </p>
+                    </div>
+
+                    <div class="ws-sound-visualizer" data-reveal style="--reveal-delay: 120ms;">
+                        <div class="ws-freq-presets" role="group" aria-label="Acoustic harmonic presets">
+                            <button type="button" class="ws-preset-btn active" data-sound-preset="chorus">Dawn Chorus</button>
+                            <button type="button" class="ws-preset-btn" data-sound-preset="thrush">Songbird Whistle</button>
+                            <button type="button" class="ws-preset-btn" data-sound-preset="waterfowl">Wetland Call</button>
+                        </div>
+                        <div class="ws-sound-bars" aria-hidden="true">
+                            {% for i in range(32) %}<span class="ws-sound-bar"></span>{% endfor %}
+                        </div>
+                        <div class="ws-sound-meta">
+                            <span class="landing-mono" id="sound-preset-readout">Dawn Chorus &middot; 1.4 – 4.8 kHz &middot; Multi-species peak</span>
+                            <span class="landing-mono" style="color: var(--wl-forest);">22,050 Hz STFT</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION B: THE SCIENCE -->
+        <section class="ws-story-section" id="section-science">
+            <div class="ws-section-inner">
+                <div data-reveal>
+                    <div class="ws-section-kicker">02 &middot; The Science</div>
+                    <h2 class="ws-section-heading">From sound to species.</h2>
+                    <p class="ws-section-lead">
+                        Every uploaded recording traverses a transparent five-stage bioacoustic pipeline — preserving original field audio, model detections, and human verification separately.
+                    </p>
+                </div>
+
+                <div class="ws-pipeline-track" role="tablist" aria-label="Bioacoustic Processing Pipeline">
+                    <button type="button" class="ws-stage-card active" data-reveal style="--reveal-delay: 60ms;"
+                            data-pipeline-stage="1"
+                            data-stage-title="Stage 01 · Field Audio Recording"
+                            data-stage-desc="Ingests WAV, MP3, FLAC, OGG, and M4A recordings with site location, coordinates, recording date, equipment notes, and Xeno-canto contributor provenance.">
+                        <span class="ws-stage-num landing-mono"><span>01</span><span>CAPTURE</span></span>
+                        <h3>Audio Recording</h3>
+                        <p>Multi-format field ingestion with immutable source provenance.</p>
+                    </button>
+
+                    <button type="button" class="ws-stage-card" data-reveal style="--reveal-delay: 140ms;"
+                            data-pipeline-stage="2"
+                            data-stage-title="Stage 02 · Acoustic Signal Processing"
+                            data-stage-desc="Librosa & NumPy compute RMS amplitude envelopes, STFT time-frequency spectrograms (-80 to 0 dB), spectral centroids, zero-crossing rates, and peak Hz.">
+                        <span class="ws-stage-num landing-mono"><span>02</span><span>DSP</span></span>
+                        <h3>Signal Processing</h3>
+                        <p>Librosa waveforms, STFT matrices, and spectral telemetry.</p>
+                    </button>
+
+                    <button type="button" class="ws-stage-card" data-reveal style="--reveal-delay: 220ms;"
+                            data-pipeline-stage="3"
+                            data-stage-title="Stage 03 · BirdNET v3.0 Inference"
+                            data-stage-desc="Isolated PyTorch BirdNET v3.0 worker evaluates 3-second sliding intervals across the clip, emitting reproducible CSV detections tagged with is_demo_prediction = 0.">
+                        <span class="ws-stage-num landing-mono"><span>03</span><span>MODEL</span></span>
+                        <h3>BirdNET AI</h3>
+                        <p>Deep acoustic inference across 3-second temporal windows.</p>
+                    </button>
+
+                    <button type="button" class="ws-stage-card" data-reveal style="--reveal-delay: 300ms;"
+                            data-pipeline-stage="4"
+                            data-stage-title="Stage 04 · Ranked Species Predictions"
+                            data-stage-desc="Aggregates segment detections into Top-K ranked species candidates with calibrated confidence bars and interactive timestamp playback segments.">
+                        <span class="ws-stage-num landing-mono"><span>04</span><span>RANKING</span></span>
+                        <h3>Species Predictions</h3>
+                        <p>Confidence-ranked candidates with direct call playback windows.</p>
+                    </button>
+
+                    <button type="button" class="ws-stage-card" data-reveal style="--reveal-delay: 380ms;"
+                            data-pipeline-stage="5"
+                            data-stage-title="Stage 05 · Human-in-the-Loop Validation"
+                            data-stage-desc="Researchers approve, correct, mark uncertain, reject, or escalate detections into SQLite audit history while keeping original BirdNET predictions untouched.">
+                        <span class="ws-stage-num landing-mono"><span>05</span><span>VERIFY</span></span>
+                        <h3>Human Validation</h3>
+                        <p>Scientific audit trail preserving original AI detections.</p>
+                    </button>
+                </div>
+
+                <div class="ws-stage-detail" data-reveal style="--reveal-delay: 240ms;">
+                    <div>
+                        <div class="landing-mono" id="pipeline-detail-title" style="font-size: 12.5px; font-weight: 700; color: var(--wl-forest); margin-bottom: 4px;">Stage 01 · Field Audio Recording</div>
+                        <div id="pipeline-detail-desc" style="font-size: 13.5px; color: var(--wl-forest);">
+                            Ingests WAV, MP3, FLAC, OGG, and M4A recordings with site location, coordinates, recording date, equipment notes, and Xeno-canto contributor provenance.
+                        </div>
+                    </div>
+                    <a class="ws-btn-outline-dark" href="{{ url_for('bulk_import_page') }}" style="padding: 9px 16px; font-size: 12.5px;">Pipeline Status &rarr;</a>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION C: THE RESEARCH -->
+        <section class="ws-story-section alt-forest" id="section-research">
+            <div class="ws-section-inner">
+                <div data-reveal>
+                    <div class="ws-section-kicker">03 &middot; The Research</div>
+                    <h2 class="ws-section-heading">Turning recordings into insights.</h2>
+                    <p class="ws-section-lead">
+                        Explore the live instruments built for acoustic ecologists — every visualization backed by SQLite records and signal processing rather than placeholder graphics.
+                    </p>
+                </div>
+
+                <div class="ws-research-shell">
+                    <div class="ws-research-tabs" data-reveal style="--reveal-delay: 80ms;">
+                        <button type="button" class="ws-research-tab active" data-research-tab="waveforms">
+                            <div class="ws-research-tab-title">Waveforms &amp; Detection Windows</div>
+                            <div class="ws-research-tab-sub">Amplitude envelopes highlighted with exact BirdNET call intervals.</div>
+                        </button>
+                        <button type="button" class="ws-research-tab" data-research-tab="spectrograms">
+                            <div class="ws-research-tab-title">STFT Spectrograms &amp; Audio Analysis</div>
+                            <div class="ws-research-tab-sub">Time-frequency dB heatmaps with live cursor Hz / dB inspection.</div>
+                        </button>
+                        <button type="button" class="ws-research-tab" data-research-tab="predictions">
+                            <div class="ws-research-tab-title">BirdNET v3.0 Species Predictions</div>
+                            <div class="ws-research-tab-sub">{{ stats.uploaded_metrics.confidence_total_predictions }} real uploaded predictions across {{ stats.uploaded_metrics.unique_species }} taxa.</div>
+                        </button>
+                        <button type="button" class="ws-research-tab" data-research-tab="validation">
+                            <div class="ws-research-tab-title">Human Validation &amp; Provenance</div>
+                            <div class="ws-research-tab-sub">Strict separation of contributor tags, AI predictions, and ground truth.</div>
+                        </button>
+                    </div>
+
+                    <div class="ws-research-stage" data-reveal style="--reveal-delay: 160ms;">
+                        <div class="ws-research-panel active" data-research-panel="waveforms">
+                            <div style="display: flex; justify-content: space-between; align-items: center;">
+                                <strong style="font-size: 16px; color: #F3F2EA;">Interactive Amplitude Waveform</strong>
+                                <span class="landing-mono" style="font-size: 11.5px; color: var(--wl-mist);">Librosa Min/Max + RMS</span>
+                            </div>
+                            <div class="ws-instrument-well">
+                                {% for h in [18,28,45,72,92,64,34,24,52,88,96,74,40,22,30,66,85,54,28,19,42,78,90,60,30,22] %}
+                                <span style="flex: 1; height: {{ h }}%; border-radius: 999px; background: linear-gradient(180deg, #F3F2EA, #87947D); opacity: 0.9;"></span>
+                                {% endfor %}
+                            </div>
+                            <p style="margin: 0; font-size: 13px; color: var(--wl-mist); line-height: 1.6;">
+                                Click any region on a recording's waveform or detection chip to scrub and loop exact avian vocalization windows inside the browser player.
+                            </p>
+                            <a class="ws-btn-secondary" href="{{ url_for('analysis_page') }}" style="align-self: flex-start;">Open Audio Analysis Studio &rarr;</a>
+                        </div>
+
+                        <div class="ws-research-panel" data-research-panel="spectrograms">
+                            <div style="display: flex; justify-content: space-between; align-items: center;">
+                                <strong style="font-size: 16px; color: #F3F2EA;">STFT Spectrogram &amp; Mean Spectrum</strong>
+                                <span class="landing-mono" style="font-size: 11.5px; color: var(--wl-mist);">-80 dB to 0 dB</span>
+                            </div>
+                            <div class="ws-spec-mock">
+                                <span class="landing-mono" style="position: absolute; bottom: 8px; right: 12px; font-size: 11px; color: rgba(243,242,234,0.82);">f = 2,640 Hz &middot; -14.2 dB</span>
+                            </div>
+                            <p style="margin: 0; font-size: 13px; color: var(--wl-mist); line-height: 1.6;">
+                                Compute peak frequency, spectral centroid, RMS energy, and STFT matrices directly from local audio files via Librosa and NumPy.
+                            </p>
+                            <a class="ws-btn-secondary" href="{{ url_for('analysis_page') }}" style="align-self: flex-start;">Inspect Spectrograms &rarr;</a>
+                        </div>
+
+                        <div class="ws-research-panel" data-research-panel="predictions">
+                            <div style="display: flex; justify-content: space-between; align-items: center;">
+                                <strong style="font-size: 16px; color: #F3F2EA;">Top-K BirdNET v3.0 Detections</strong>
+                                <span class="landing-mono" style="font-size: 11.5px; color: var(--wl-mist);">{{ stats.uploaded_metrics.confidence_total_predictions }} real outputs</span>
+                            </div>
+                            <div style="display: flex; flex-direction: column; gap: 8px;">
+                                <div class="ws-pred-row-preview">
+                                    <div><strong>#1 Blyth's Tragopan</strong> <span class="landing-mono" style="font-size: 11px; color: var(--wl-mist);">00:12.0 – 00:15.0</span></div>
+                                    <div class="ws-conf-track"><div class="ws-conf-fill" style="width: 96%;"></div></div>
+                                </div>
+                                <div class="ws-pred-row-preview">
+                                    <div><strong>#2 Delicate Prinia</strong> <span class="landing-mono" style="font-size: 11px; color: var(--wl-mist);">00:03.0 – 00:06.0</span></div>
+                                    <div class="ws-conf-track"><div class="ws-conf-fill" style="width: 88%;"></div></div>
+                                </div>
+                                <div class="ws-pred-row-preview">
+                                    <div><strong>#3 Bar-headed Goose</strong> <span class="landing-mono" style="font-size: 11px; color: var(--wl-mist);">00:06.0 – 00:09.0</span></div>
+                                    <div class="ws-conf-track"><div class="ws-conf-fill" style="width: 79%;"></div></div>
+                                </div>
+                            </div>
+                            <a class="ws-btn-secondary" href="{{ url_for('recordings_page') }}" style="align-self: flex-start;">Browse Recording Library &rarr;</a>
+                        </div>
+
+                        <div class="ws-research-panel" data-research-panel="validation">
+                            <div style="display: flex; justify-content: space-between; align-items: center;">
+                                <strong style="font-size: 16px; color: #F3F2EA;">Audit-Grade Human Verification</strong>
+                                <span class="landing-mono" style="font-size: 11.5px; color: var(--wl-mist);">Original AI Preserved</span>
+                            </div>
+                            <p style="margin: 0; font-size: 13.5px; color: var(--wl-mist); line-height: 1.65;">
+                                Every review logs reviewer identity, action, notes, original prediction ID, and corrected species label separately. Contributor Xeno-canto metadata and illustrative demo samples never contaminate evaluation metrics.
+                            </p>
+                            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                                <a class="ws-btn-secondary" href="{{ url_for('validation_page') }}">Open Validation Workbench &rarr;</a>
+                                <a class="ws-btn-secondary" href="{{ url_for('export_page') }}">CSV Export Centre &rarr;</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION D: ENTER WILDSOUND AI -->
+        <section class="ws-enter-section" id="section-enter">
+            <img class="ws-enter-bg" src="{{ url_for('static', filename='images/wetland_sanctuary.jpg') }}" alt="" loading="lazy" decoding="async" aria-hidden="true">
+            <div class="ws-enter-scrim" aria-hidden="true"></div>
+
+            <div class="ws-enter-inner" data-reveal>
+                <div class="ws-section-kicker on-dark">04 &middot; Enter WildSound AI</div>
+                <h2 class="ws-section-heading on-dark">Ready to explore the wild?</h2>
+                <p class="ws-section-lead on-dark" style="margin: 0 auto;">
+                    Step into the live bioacoustics research dashboard backed by real field audio, BirdNET v3.0 outputs, and offline analytics.
+                </p>
+
+                <div class="ws-stats-strip">
+                    <div class="ws-stat-pill">
+                        <div class="ws-stat-num">{{ stats.uploaded_metrics.total_recordings }}</div>
+                        <div class="ws-stat-label">Uploaded Recordings</div>
+                    </div>
+                    <div class="ws-stat-pill">
+                        <div class="ws-stat-num">{{ stats.uploaded_metrics.unique_species }}</div>
+                        <div class="ws-stat-label">Detected Taxa</div>
+                    </div>
+                    <div class="ws-stat-pill">
+                        <div class="ws-stat-num">{{ stats.uploaded_metrics.confidence_total_predictions }}</div>
+                        <div class="ws-stat-label">BirdNET Predictions</div>
+                    </div>
+                    <div class="ws-stat-pill">
+                        <div class="ws-stat-num">50 / 28</div>
+                        <div class="ws-stat-label">Verified Benchmark</div>
+                    </div>
+                </div>
+
+                <div style="display: flex; justify-content: center; gap: 14px; flex-wrap: wrap;">
+                    <a class="ws-btn-explore explore-transition-link" href="{{ url_for('dashboard_page') }}">
+                        <span>Explore Dashboard</span>
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>
+                        </svg>
+                    </a>
+                    <a class="ws-btn-secondary" href="{{ url_for('analytics_page') }}">View Dataset Analytics</a>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="ws-land-footer">
+        <div class="ws-land-footer-inner">
+            <span><strong>WildSound AI</strong> &middot; ASIP Problem B11 — Identifying Species by Sound</span>
+            <span>BirdNET v3.0 &middot; Librosa &middot; Flask &middot; SQLite &middot; Chart.js (Offline Ready)</span>
+        </div>
+    </footer>
+
+    <script src="{{ url_for('static', filename='js/landing.js') }}"></script>
+</body>
+</html>

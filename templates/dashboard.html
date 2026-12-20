@@ -1,0 +1,671 @@
+{% extends "base.html" %}
+{% block content %}
+{% set uploaded_count = summary.total_recordings - summary.demo_recordings %}
+{% set tot = summary.total_recordings if summary.total_recordings > 0 else 1 %}
+<div class="stack-lg">
+    <!-- Top Monitoring Header (Restrained Wetland Conservation Banner) -->
+    <section class="workspace-header workspace-banner-wildlife">
+        <div>
+            <div class="workspace-eyebrow">Passive Acoustic Monitoring &middot; ASIP Problem B11</div>
+            <h2 class="workspace-title">Research Dashboard</h2>
+            <p class="workspace-desc">
+                Acoustic archive telemetry, BirdNET species detection coverage, and human verification progress across field monitoring stations.
+            </p>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <span class="badge badge-approved">
+                <span class="badge-dot"></span>
+                Monitoring Active
+            </span>
+            <span class="badge {{ 'badge-approved' if classifier_backend == 'birdnet' else 'badge-demo' }}">
+                <span class="badge-dot"></span>
+                {{ 'BirdNET v3.0 Ready' if classifier_backend == 'birdnet' else 'Demo Classifier' }}
+            </span>
+            <a class="btn btn-primary" href="{{ url_for('recordings_page') }}#upload-panel">Upload Audio</a>
+        </div>
+    </section>
+
+    <!-- Data Transparency & Verified Prototype Scope -->
+    <section class="provenance-grid" aria-label="Archive Data Provenance and Prototype Dataset">
+        <div class="provenance-card">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap;">
+                <div>
+                    <div class="kpi-label" style="margin-bottom: 3px;">Data Transparency &amp; Model Separation</div>
+                    <div style="font-weight: 600; font-size: 14px; color: var(--text-primary);">
+                        {{ uploaded_count }} Real Uploaded Recordings vs. {{ summary.demo_recordings }} Illustrative Demo Samples
+                    </div>
+                </div>
+                <div class="meta-pill-row">
+                    <span class="badge badge-approved"><span class="badge-dot"></span>{{ uploaded_count }} Uploaded</span>
+                    <span class="badge badge-demo"><span class="badge-dot"></span>{{ summary.demo_recordings }} Illustrative Demo</span>
+                </div>
+            </div>
+
+            <div class="composition-bar" role="img" aria-label="Archive split between uploaded recordings and demo samples">
+                <div class="composition-real" style="width: {{ (uploaded_count / tot * 100)|round(2) }}%;" title="Real Uploaded Recordings: {{ uploaded_count }}"></div>
+                <div class="composition-demo" style="width: {{ (summary.demo_recordings / tot * 100)|round(2) }}%;" title="Illustrative Demo Samples: {{ summary.demo_recordings }}"></div>
+            </div>
+
+            <p style="margin: 0; font-size: 12.5px; color: var(--text-secondary); line-height: 1.5;">
+                <strong>Scientific Separation:</strong> Seeded demonstration records carry illustrative placeholder species for UI walkthroughs only. They are explicitly tagged as <em>Illustrative Demo</em> and excluded from BirdNET v3.0 confidence &amp; model performance statistics.
+            </p>
+        </div>
+
+        <div class="provenance-card accent-outline">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap;">
+                <div>
+                    <div class="kpi-label" style="margin-bottom: 3px;">Verified Prototype Corpus</div>
+                    <div style="font-weight: 600; font-size: 14px; color: var(--text-primary);">
+                        50-Recording Benchmark Subset (<code>demo_dataset/</code>)
+                    </div>
+                </div>
+                <span class="badge badge-approved"><span class="badge-dot"></span>50 / 50 Clips PASS</span>
+            </div>
+
+            <div class="meta-pill-row" style="font-size: 12px; color: var(--text-secondary);">
+                <span class="schema-pill">50 Verified Audio Clips</span>
+                <span class="schema-pill">28 Avian Species</span>
+                <span class="schema-pill">28 MP3 &middot; 22 WAV</span>
+            </div>
+
+            <p style="margin: 0; font-size: 12px; color: var(--text-secondary); line-height: 1.5;">
+                Cataloged in <code>demo_dataset/metadata.csv</code> &amp; <code>verification_report.csv</code>. Balanced across all 28 Xeno-canto species without duplicating records into SQLite.
+            </p>
+        </div>
+    </section>
+
+    <!-- KPI Stat Cards -->
+    <section class="grid-4" aria-label="Key Metrics">
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <span class="kpi-label">Total Recordings</span>
+                <span class="kpi-icon" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
+                </span>
+            </div>
+            <div class="kpi-value-row">
+                <div class="kpi-value">{{ summary.total_recordings }}</div>
+                <span class="badge badge-approved">{{ ((uploaded_count / tot) * 100)|round(1) }}% Real</span>
+            </div>
+            <div class="kpi-foot">
+                <strong>{{ uploaded_count }}</strong> uploaded recordings &middot; <strong>{{ summary.demo_recordings }}</strong> illustrative demo
+            </div>
+        </div>
+
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <span class="kpi-label">Validated Recordings</span>
+                <span class="kpi-icon" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+                </span>
+            </div>
+            <div class="kpi-value-row">
+                <div class="kpi-value accent">{{ summary.validated_recordings }}</div>
+                <span class="badge badge-approved">{{ summary.validation_progress_pct }}% Done</span>
+            </div>
+            <div class="kpi-foot">
+                <strong>{{ summary.status_breakdown.approved }}</strong> approved &middot; <strong>{{ summary.status_breakdown.corrected }}</strong> human-corrected
+            </div>
+        </div>
+
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <span class="kpi-label">Pending Review</span>
+                <span class="kpi-icon" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                </span>
+            </div>
+            <div class="kpi-value-row">
+                <div class="kpi-value">{{ summary.pending_recordings }}</div>
+                <span class="badge badge-pending">{{ summary.review_progress_pct }}% Reviewed</span>
+            </div>
+            <div class="kpi-foot">
+                <strong>{{ summary.uncertain_recordings }}</strong> uncertain &middot; <strong>{{ summary.expert_review_recordings }}</strong> expert review
+            </div>
+        </div>
+
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <span class="kpi-label">Unique Species</span>
+                <span class="kpi-icon" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+                </span>
+            </div>
+            <div class="kpi-value-row">
+                <div class="kpi-value">{{ summary.unique_species }}</div>
+                <span class="badge badge-demo" id="kpi-species-scope">Archive Total</span>
+            </div>
+            <div class="kpi-foot" id="kpi-species-foot">
+                Distinct taxa across validated &amp; predicted archive labels
+            </div>
+        </div>
+    </section>
+
+    <!-- Validation Progress Strip -->
+    <section class="card">
+        <div class="card-header">
+            <div>
+                <h2 class="card-title">Validation Pipeline Coverage</h2>
+                <p class="card-subtitle">{{ summary.reviewed_recordings }} of {{ summary.total_recordings }} recordings reviewed ({{ summary.review_progress_pct }}%)</p>
+            </div>
+            <span class="badge badge-approved">{{ summary.validation_progress_pct }}% Validated</span>
+        </div>
+
+        <div class="segmented-bar" role="progressbar" aria-valuenow="{{ summary.validation_progress_pct }}" aria-valuemin="0" aria-valuemax="100">
+            <div class="seg-approved" style="width: {{ (summary.status_breakdown.approved / tot * 100)|round(2) }}%;" title="Approved: {{ summary.status_breakdown.approved }}"></div>
+            <div class="seg-corrected" style="width: {{ (summary.status_breakdown.corrected / tot * 100)|round(2) }}%;" title="Corrected: {{ summary.status_breakdown.corrected }}"></div>
+            <div class="seg-expert" style="width: {{ (summary.status_breakdown.expert_review / tot * 100)|round(2) }}%;" title="Expert Review: {{ summary.status_breakdown.expert_review }}"></div>
+            <div class="seg-uncertain" style="width: {{ (summary.status_breakdown.uncertain / tot * 100)|round(2) }}%;" title="Uncertain: {{ summary.status_breakdown.uncertain }}"></div>
+            <div class="seg-rejected" style="width: {{ (summary.status_breakdown.rejected / tot * 100)|round(2) }}%;" title="Rejected: {{ summary.status_breakdown.rejected }}"></div>
+            <div class="seg-pending" style="width: {{ (summary.status_breakdown.pending / tot * 100)|round(2) }}%;" title="Pending: {{ summary.status_breakdown.pending }}"></div>
+        </div>
+
+        <div class="legend-row">
+            <span class="legend-item"><span class="legend-swatch seg-approved"></span> Approved: <strong>{{ summary.status_breakdown.approved }}</strong></span>
+            <span class="legend-item"><span class="legend-swatch seg-corrected"></span> Corrected: <strong>{{ summary.status_breakdown.corrected }}</strong></span>
+            <span class="legend-item"><span class="legend-swatch seg-expert"></span> Expert Review: <strong>{{ summary.status_breakdown.expert_review }}</strong></span>
+            <span class="legend-item"><span class="legend-swatch seg-uncertain"></span> Uncertain: <strong>{{ summary.status_breakdown.uncertain }}</strong></span>
+            <span class="legend-item"><span class="legend-swatch seg-rejected"></span> Rejected: <strong>{{ summary.status_breakdown.rejected }}</strong></span>
+            <span class="legend-item"><span class="legend-swatch seg-pending"></span> Pending: <strong>{{ summary.status_breakdown.pending }}</strong></span>
+        </div>
+    </section>
+
+    <!-- 4 Large Interactive Charts -->
+    <section class="grid-2">
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <h2 class="card-title">Top 12 Species Distribution</h2>
+                    <p class="card-subtitle" id="species-chart-subtitle">
+                        {% if uploaded_count > 0 %}
+                            Uploaded &amp; BirdNET-analyzed species (illustrative demo samples excluded by default)
+                        {% else %}
+                            Illustrative seeded demo species only (0 user-uploaded recordings present)
+                        {% endif %}
+                    </p>
+                </div>
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                    <span class="badge {{ 'badge-approved' if uploaded_count > 0 else 'badge-demo' }}" id="species-chart-badge">
+                        {{ 'Uploaded Only' if uploaded_count > 0 else 'Demo Samples Only' }}
+                    </span>
+                    {% if uploaded_count > 0 %}
+                    <div class="theme-switcher" role="group" aria-label="Species chart scope">
+                        <button type="button" class="theme-btn active" data-species-scope="uploaded">Uploaded</button>
+                        <button type="button" class="theme-btn" data-species-scope="all">All</button>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            {% if summary.species_distribution %}
+                <div class="chart-box chart-box-species"><canvas id="dash-species-chart"></canvas></div>
+            {% else %}
+                <div class="empty-state">
+                    <h4>No species records yet</h4>
+                    <p>Upload acoustic recordings to populate species distribution.</p>
+                </div>
+            {% endif %}
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <h2 class="card-title">Recording Activity Timeline</h2>
+                    <p class="card-subtitle" id="activity-chart-subtitle">Acoustic captures plotted chronologically by field recording date</p>
+                </div>
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                    <span class="badge {{ 'badge-approved' if uploaded_count > 0 else 'badge-demo' }}" id="activity-chart-badge">
+                        {{ 'Uploaded Timeline' if uploaded_count > 0 else 'Demo Timeline' }}
+                    </span>
+                    {% if uploaded_count > 0 %}
+                    <div class="theme-switcher" role="group" aria-label="Timeline chart scope">
+                        <button type="button" class="theme-btn active" data-activity-scope="uploaded">Uploaded</button>
+                        <button type="button" class="theme-btn" data-activity-scope="all">All</button>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            {% if summary.recording_activity %}
+                <div class="chart-box chart-box-species"><canvas id="dash-activity-chart"></canvas></div>
+            {% else %}
+                <div class="empty-state">
+                    <h4>No activity timeline available</h4>
+                    <p>Upload recordings with recording dates to track field activity.</p>
+                </div>
+            {% endif %}
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <h2 class="card-title">Validation Progress</h2>
+                    <p class="card-subtitle">Human verification state distribution across {{ summary.total_recordings }} archive entries</p>
+                </div>
+                <span class="badge badge-approved">{{ summary.review_progress_pct }}% Reviewed</span>
+            </div>
+            <div class="chart-box"><canvas id="dash-validation-chart"></canvas></div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <h2 class="card-title">BirdNET Detection Confidence</h2>
+                    <p class="card-subtitle">Top-1 confidence score bins from real BirdNET outputs (illustrative demo excluded)</p>
+                </div>
+                <span class="badge {{ 'badge-approved' if uploaded_count > 0 else 'badge-demo' }}" id="confidence-chart-badge">
+                    {{ 'BirdNET v3.0 · Demo Excluded' if uploaded_count > 0 else '0 Real Detections' }}
+                </span>
+            </div>
+            {% if uploaded_count > 0 %}
+                <div class="chart-box" id="conf-chart-wrap"><canvas id="dash-confidence-chart"></canvas></div>
+                <div class="empty-state" id="conf-empty-state" style="display: none;">
+                    <h4>No real BirdNET detections yet</h4>
+                    <p>Illustrative demo predictions are excluded from model confidence statistics. Upload or analyze recordings with BirdNET to populate this chart.</p>
+                </div>
+            {% else %}
+                <div class="empty-state" id="conf-empty-state">
+                    <h4>No real BirdNET detections yet</h4>
+                    <p>Only seeded illustrative demo recordings exist right now. Demo predictions are excluded so model confidence metrics remain accurate.</p>
+                </div>
+            {% endif %}
+        </div>
+    </section>
+
+    <!-- Recent Recordings -->
+    <section class="card">
+        <div class="card-header">
+            <div>
+                <h2 class="card-title">Recent Recordings</h2>
+                <p class="card-subtitle">Distinguishes real BirdNET-analyzed uploads from illustrative demo records &middot; Quick access to analysis &amp; validation</p>
+            </div>
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                {% if uploaded_count > 0 %}
+                <div class="theme-switcher" role="group" aria-label="Filter recent recordings by origin">
+                    <button type="button" class="theme-btn active" data-recent-origin="uploaded">Uploaded ({{ uploaded_count }})</button>
+                    <button type="button" class="theme-btn" data-recent-origin="all">All</button>
+                    <button type="button" class="theme-btn" data-recent-origin="demo">Demo ({{ summary.demo_recordings }})</button>
+                </div>
+                {% endif %}
+                <a class="btn btn-secondary btn-sm" href="{{ url_for('recordings_page') }}">Open Recording Library</a>
+            </div>
+        </div>
+
+        {% if recent_recordings %}
+        <div class="table-wrap">
+            <table class="data-table table-comfortable">
+                <thead>
+                    <tr>
+                        <th>ID &amp; Origin</th>
+                        <th>Title &amp; Location</th>
+                        <th>Date</th>
+                        <th>Source Attribution (Xeno-canto)</th>
+                        <th>BirdNET Top-1 Prediction</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="recent-recordings-tbody">
+                    {% for r in recent_recordings %}
+                    <tr class="{{ 'row-demo-sample' if r.is_demo else '' }}">
+                        <td>
+                            <div class="mono" style="font-weight: 600;">{{ r.recording_code }}</div>
+                            <div style="margin-top: 4px;">
+                                {% if r.is_demo %}
+                                    <span class="badge badge-demo"><span class="badge-dot"></span>Illustrative Demo</span>
+                                {% else %}
+                                    <span class="badge badge-approved"><span class="badge-dot"></span>User Upload</span>
+                                {% endif %}
+                            </div>
+                        </td>
+                        <td>
+                            <div style="font-weight: 600; color: var(--text-primary);">{{ r.title }}</div>
+                            <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">{{ r.location }}</div>
+                        </td>
+                        <td class="mono" style="white-space: nowrap;">{{ r.recorded_date }}</td>
+                        <td>
+                            {% if r.is_demo %}
+                                <span class="badge badge-demo"><span class="badge-dot"></span>Illustrative Demo</span>
+                                <div style="font-size: 11px; color: var(--text-muted); margin-top: 3px;">Walkthrough sample</div>
+                            {% elif r.source_common_name or r.source_scientific_name %}
+                                <div style="font-weight: 600; color: var(--text-primary);">{{ r.source_common_name or r.source_scientific_name }}</div>
+                                {% if r.source_scientific_name %}
+                                <div style="font-size: 11.5px; font-style: italic; color: var(--text-muted);">{{ r.source_scientific_name }}</div>
+                                {% endif %}
+                                <div class="mono" style="font-size: 11px; color: var(--text-secondary); margin-top: 2px;">Contributor{% if r.source_recording_id %} &middot; XC{{ r.source_recording_id }}{% endif %}</div>
+                            {% else %}
+                                <span style="color: var(--text-muted); font-size: 12px;">Not provided</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if r.is_demo or r.is_demo_prediction %}
+                                <span class="badge badge-demo"><span class="badge-dot"></span>Illustrative Demo</span>
+                                {% if r.predicted_species_name %}
+                                <div style="font-size: 11.5px; color: var(--status-pending-fg); margin-top: 3px;">Placeholder: {{ r.predicted_species_name }}</div>
+                                {% endif %}
+                            {% elif r.predicted_species_name %}
+                                <div style="font-weight: 600; color: var(--text-primary);">{{ r.predicted_species_name }}</div>
+                                {% if r.predicted_scientific_name %}
+                                <div style="font-size: 11.5px; font-style: italic; color: var(--text-muted);">{{ r.predicted_scientific_name }}</div>
+                                {% endif %}
+                                <div class="mono" style="font-size: 11.5px; color: var(--emerald-400); margin-top: 2px;">
+                                    BirdNET v3.0 &middot; {{ (r.predicted_confidence * 100)|round(1) }}%
+                                </div>
+                            {% else %}
+                                <span style="color: var(--text-muted); font-size: 12px;">No detections</span>
+                            {% endif %}
+                            {% if r.validated_species_name %}
+                                <div style="font-size: 11px; color: var(--emerald-400); margin-top: 3px;">Human label: {{ r.validated_species_name }}</div>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="badge badge-{{ r.validation_status }}">
+                                <span class="badge-dot"></span>
+                                {{ r.validation_status.replace('_', ' ')|title }}
+                            </span>
+                        </td>
+                        <td>
+                            <div style="display: flex; gap: 6px; white-space: nowrap;">
+                                <a class="btn btn-soft btn-sm" href="{{ url_for('analysis_page', recording_id=r.id) }}">Analyze</a>
+                                <a class="btn btn-secondary btn-sm" href="{{ url_for('validation_page', recording_id=r.id) }}">Validate</a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <h4>No recordings in library</h4>
+            <p>Upload your first WAV, MP3, FLAC, OGG, or M4A recording to begin.</p>
+        </div>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% set uploaded_count = summary.total_recordings - summary.demo_recordings %}
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+    const ssrSpecies = {{ summary.species_distribution | tojson }};
+    const ssrActivity = {{ summary.recording_activity | tojson }};
+    const sb = {{ summary.status_breakdown | tojson }};
+    const hasUploads = {{ 'true' if uploaded_count > 0 else 'false' }};
+
+    function escapeHtml(str) {
+        const div = document.createElement("div");
+        div.textContent = str == null ? "" : String(str);
+        return div.innerHTML;
+    }
+
+    function renderSpeciesChart(items) {
+        const top12 = items.slice(0, 12);
+        if (top12.length > 0) {
+            WildSoundCharts.renderBarChart(
+                "dash-species-chart",
+                top12.map((d) => d.common_name),
+                top12.map((d) => d.recording_count),
+                "Recordings",
+                true
+            );
+        }
+    }
+
+    function renderActivityChart(items) {
+        if (items.length > 0) {
+            WildSoundCharts.renderLineChart(
+                "dash-activity-chart",
+                items.map((d) => d.recorded_date),
+                items.map((d) => d.count),
+                "Recordings"
+            );
+        }
+    }
+
+    WildSoundCharts.renderDoughnutChart(
+        "dash-validation-chart",
+        ["Approved", "Corrected", "Pending", "Uncertain", "Rejected", "Expert Review"],
+        [sb.approved, sb.corrected, sb.pending, sb.uncertain, sb.rejected, sb.expert_review],
+        ["#465747", "#4C6E81", "#C29B48", "#B87242", "#A24A4A", "#645F7A"]
+    );
+
+    if (!hasUploads) {
+        renderSpeciesChart(ssrSpecies);
+        renderActivityChart(ssrActivity);
+        return;
+    }
+
+    // Fetch archive rows read-only to strictly exclude demo samples from BirdNET statistics
+    try {
+        const res = await fetch("/api/recordings?sort=uploaded_desc");
+        if (!res.ok) {
+            renderSpeciesChart(ssrSpecies);
+            renderActivityChart(ssrActivity);
+            return;
+        }
+        const payload = await res.json();
+        const allRecs = Array.isArray(payload.recordings) ? payload.recordings : [];
+        const realRecs = allRecs.filter((r) => Number(r.is_demo) === 0);
+
+        // 1. Update Unique Species KPI footnote with exact real vs demo separation
+        const realSpeciesSet = new Set();
+        const demoSpeciesSet = new Set();
+        allRecs.forEach((r) => {
+            const name = r.validated_species_name || (Number(r.is_demo_prediction) === 0 ? r.predicted_species_name : null);
+            if (Number(r.is_demo) === 0 && name) realSpeciesSet.add(name);
+            const anyName = r.validated_species_name || r.predicted_species_name;
+            if (Number(r.is_demo) === 1 && anyName) demoSpeciesSet.add(anyName);
+        });
+        const kpiFoot = document.getElementById("kpi-species-foot");
+        if (kpiFoot) {
+            kpiFoot.innerHTML = `<strong>${realSpeciesSet.size}</strong> from uploaded BirdNET clips &middot; <strong>${demoSpeciesSet.size}</strong> illustrative demo taxa`;
+        }
+
+        // 2. Species Distribution builder (Uploaded BirdNET vs All Archive)
+        function computeSpeciesCounts(rows, includeDemo) {
+            const counts = new Map();
+            rows.forEach((r) => {
+                if (!includeDemo && Number(r.is_demo) === 1) return;
+                const sp = r.validated_species_name || (includeDemo || Number(r.is_demo_prediction) === 0 ? r.predicted_species_name : null);
+                if (!sp) return;
+                counts.set(sp, (counts.get(sp) || 0) + 1);
+            });
+            return Array.from(counts.entries())
+                .map(([common_name, recording_count]) => ({ common_name, recording_count }))
+                .sort((a, b) => b.recording_count - a.recording_count || a.common_name.localeCompare(b.common_name));
+        }
+
+        function setSpeciesScope(scope) {
+            const isAll = scope === "all";
+            const series = isAll ? ssrSpecies : computeSpeciesCounts(realRecs, false);
+            renderSpeciesChart(series);
+            const badge = document.getElementById("species-chart-badge");
+            const sub = document.getElementById("species-chart-subtitle");
+            if (badge) {
+                badge.className = `badge ${isAll ? "badge-demo" : "badge-approved"}`;
+                badge.textContent = isAll ? "Archive Total (Includes Demo)" : "Uploaded Only";
+            }
+            if (sub) {
+                sub.textContent = isAll
+                    ? `Top 12 across all ${allRecs.length} recordings (includes ${allRecs.length - realRecs.length} illustrative demo entries)`
+                    : `Top 12 species from ${realRecs.length} real uploaded recordings (illustrative demo excluded)`;
+            }
+        }
+        setSpeciesScope("uploaded");
+
+        document.querySelectorAll("[data-species-scope]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                document.querySelectorAll("[data-species-scope]").forEach((b) => b.classList.remove("active"));
+                btn.classList.add("active");
+                setSpeciesScope(btn.dataset.speciesScope);
+            });
+        });
+
+        // 3. Activity Timeline scope (Uploaded vs All)
+        function computeActivity(rows) {
+            const byDate = new Map();
+            rows.forEach((r) => {
+                if (!r.recorded_date) return;
+                byDate.set(r.recorded_date, (byDate.get(r.recorded_date) || 0) + 1);
+            });
+            return Array.from(byDate.entries())
+                .sort((a, b) => a[0].localeCompare(b[0]))
+                .map(([recorded_date, count]) => ({ recorded_date, count }));
+        }
+
+        function setActivityScope(scope) {
+            const isAll = scope === "all";
+            renderActivityChart(isAll ? ssrActivity : computeActivity(realRecs));
+            const badge = document.getElementById("activity-chart-badge");
+            const sub = document.getElementById("activity-chart-subtitle");
+            if (badge) {
+                badge.className = `badge ${isAll ? "badge-demo" : "badge-approved"}`;
+                badge.textContent = isAll ? "All Timeline (Includes Demo)" : "Uploaded Timeline";
+            }
+            if (sub) {
+                sub.textContent = isAll
+                    ? "Field capture dates across uploaded and seeded demo entries"
+                    : `Chronological field dates across ${realRecs.length} uploaded recordings`;
+            }
+        }
+        setActivityScope("uploaded");
+
+        document.querySelectorAll("[data-activity-scope]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                document.querySelectorAll("[data-activity-scope]").forEach((b) => b.classList.remove("active"));
+                btn.classList.add("active");
+                setActivityScope(btn.dataset.activityScope);
+            });
+        });
+
+        // 4. Confidence Distribution — Strictly real BirdNET predictions (is_demo == 0 && is_demo_prediction == 0)
+        const realPreds = realRecs.filter(
+            (r) => Number(r.is_demo_prediction) === 0 && r.predicted_confidence != null
+        );
+        const confWrap = document.getElementById("conf-chart-wrap");
+        const confEmpty = document.getElementById("conf-empty-state");
+        const confBadge = document.getElementById("confidence-chart-badge");
+
+        if (realPreds.length > 0) {
+            const bins = [
+                { bin: "0.00–0.20", lo: 0.0, hi: 0.2, count: 0 },
+                { bin: "0.20–0.40", lo: 0.2, hi: 0.4, count: 0 },
+                { bin: "0.40–0.60", lo: 0.4, hi: 0.6, count: 0 },
+                { bin: "0.60–0.80", lo: 0.6, hi: 0.8, count: 0 },
+                { bin: "0.80–1.00", lo: 0.8, hi: 1.01, count: 0 },
+            ];
+            realPreds.forEach((r) => {
+                const c = Number(r.predicted_confidence);
+                const bucket = bins.find((b) => c >= b.lo && c < b.hi);
+                if (bucket) bucket.count += 1;
+            });
+            WildSoundCharts.renderBarChart(
+                "dash-confidence-chart",
+                bins.map((b) => b.bin),
+                bins.map((b) => b.count),
+                "BirdNET Detections"
+            );
+            if (confBadge) {
+                confBadge.className = "badge badge-approved";
+                confBadge.textContent = `BirdNET v3.0 · ${realPreds.length} Real Predictions`;
+            }
+        } else {
+            if (confWrap) confWrap.style.display = "none";
+            if (confEmpty) confEmpty.style.display = "block";
+            if (confBadge) {
+                confBadge.className = "badge badge-demo";
+                confBadge.textContent = "0 Real Detections";
+            }
+        }
+
+        // 5. Recent Recordings table with Origin Filter (Uploaded / All / Demo)
+        const tbody = document.getElementById("recent-recordings-tbody");
+        function renderRecentRows(originFilter) {
+            if (!tbody) return;
+            let subset = allRecs;
+            if (originFilter === "uploaded") {
+                subset = allRecs.filter((r) => Number(r.is_demo) === 0);
+            } else if (originFilter === "demo") {
+                subset = allRecs.filter((r) => Number(r.is_demo) === 1);
+            }
+            const topRows = subset.slice(0, 6);
+            if (topRows.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--text-muted); padding: 20px;">No recordings match this origin filter.</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = topRows
+                .map((r) => {
+                    const isDemo = Number(r.is_demo) === 1;
+                    const isDemoPred = isDemo || Number(r.is_demo_prediction) === 1;
+                    const originBadge = isDemo
+                        ? `<span class="badge badge-demo"><span class="badge-dot"></span>Illustrative Demo</span>`
+                        : `<span class="badge badge-approved"><span class="badge-dot"></span>User Upload</span>`;
+
+                    let sourceHtml = `<span style="color: var(--text-muted); font-size: 12px;">Not provided</span>`;
+                    if (isDemo) {
+                        sourceHtml = `<span class="badge badge-demo"><span class="badge-dot"></span>Illustrative Demo</span>
+                            <div style="font-size: 11px; color: var(--text-muted); margin-top: 3px;">Walkthrough sample</div>`;
+                    } else if (r.source_common_name || r.source_scientific_name) {
+                        const xcTag = r.source_recording_id ? ` &middot; XC${escapeHtml(r.source_recording_id)}` : "";
+                        sourceHtml = `<div style="font-weight: 600; color: var(--text-primary);">${escapeHtml(r.source_common_name || r.source_scientific_name)}</div>` +
+                            (r.source_scientific_name ? `<div style="font-size: 11.5px; font-style: italic; color: var(--text-muted);">${escapeHtml(r.source_scientific_name)}</div>` : "") +
+                            `<div class="mono" style="font-size: 11px; color: var(--text-secondary); margin-top: 2px;">Contributor${xcTag}</div>`;
+                    }
+
+                    let predHtml = `<span style="color: var(--text-muted); font-size: 12px;">No detections</span>`;
+                    if (isDemoPred) {
+                        predHtml = `<span class="badge badge-demo"><span class="badge-dot"></span>Illustrative Demo</span>` +
+                            (r.predicted_species_name ? `<div style="font-size: 11.5px; color: var(--status-pending-fg); margin-top: 3px;">Placeholder: ${escapeHtml(r.predicted_species_name)}</div>` : "");
+                    } else if (r.predicted_species_name) {
+                        const pct = r.predicted_confidence != null ? `${(Number(r.predicted_confidence) * 100).toFixed(1)}%` : "—";
+                        predHtml = `<div style="font-weight: 600; color: var(--text-primary);">${escapeHtml(r.predicted_species_name)}</div>` +
+                            (r.predicted_scientific_name ? `<div style="font-size: 11.5px; font-style: italic; color: var(--text-muted);">${escapeHtml(r.predicted_scientific_name)}</div>` : "") +
+                            `<div class="mono" style="font-size: 11.5px; color: var(--emerald-400); margin-top: 2px;">BirdNET v3.0 &middot; ${pct}</div>`;
+                    }
+                    if (r.validated_species_name) {
+                        predHtml += `<div style="font-size: 11px; color: var(--emerald-400); margin-top: 3px;">Human label: ${escapeHtml(r.validated_species_name)}</div>`;
+                    }
+
+                    const statusLabel = (r.validation_status || "pending").replace("_", " ").replace(/\b\w/g, (c) => c.toUpperCase());
+                    return `
+                        <tr class="${isDemo ? "row-demo-sample" : ""}">
+                            <td>
+                                <div class="mono" style="font-weight: 600;">${escapeHtml(r.recording_code)}</div>
+                                <div style="margin-top: 4px;">${originBadge}</div>
+                            </td>
+                            <td>
+                                <div style="font-weight: 600; color: var(--text-primary);">${escapeHtml(r.title)}</div>
+                                <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">${escapeHtml(r.location)}</div>
+                            </td>
+                            <td class="mono" style="white-space: nowrap;">${escapeHtml(r.recorded_date)}</td>
+                            <td>${sourceHtml}</td>
+                            <td>${predHtml}</td>
+                            <td><span class="badge badge-${escapeHtml(r.validation_status)}"><span class="badge-dot"></span>${escapeHtml(statusLabel)}</span></td>
+                            <td>
+                                <div style="display: flex; gap: 6px; white-space: nowrap;">
+                                    <a class="btn btn-soft btn-sm" href="/analysis/${r.id}">Analyze</a>
+                                    <a class="btn btn-secondary btn-sm" href="/validation/${r.id}">Validate</a>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                })
+                .join("");
+        }
+
+        renderRecentRows("uploaded");
+        document.querySelectorAll("[data-recent-origin]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                document.querySelectorAll("[data-recent-origin]").forEach((b) => b.classList.remove("active"));
+                btn.classList.add("active");
+                renderRecentRows(btn.dataset.recentOrigin);
+            });
+        });
+    } catch {
+        // Fallback smoothly to SSR-rendered data if fetch is unavailable
+        renderSpeciesChart(ssrSpecies);
+        renderActivityChart(ssrActivity);
+    }
+});
+</script>
+{% endblock %}

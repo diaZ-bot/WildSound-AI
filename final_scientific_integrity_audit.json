@@ -1,0 +1,136 @@
+{
+  "generated_at_utc": "2026-12-16T11:06:00Z",
+  "project_path": "C:\\Users\\ZAID\\Downloads\\gamedev\\asip\\wildsound_ai",
+  "audit_mode": "STRICTLY READ-ONLY",
+  "overall_assessment": "SCIENTIFICALLY SOUND WITH MINOR EXPORT & OPERATIONAL WARNINGS (0 FAIL, 3 WARNING, 15 PASS)",
+  "summary_counts": {
+    "total_checks": 18,
+    "passed": 15,
+    "warnings": 3,
+    "failed": 0
+  },
+  "checks": [
+    {
+      "section": "1. Source Attribution vs. Ground Truth",
+      "name": "Xeno-canto contributor labels stored separately from ground truth",
+      "status": "PASS",
+      "evidence": "Verified in SQLite schema and live DB: source_metadata (236 rows) stores source_recording_id/common_name/scientific_name separately from recordings.ground_truth_species_id (0 rows assigned)."
+    },
+    {
+      "section": "1. Source Attribution vs. Ground Truth",
+      "name": "Source attribution never treated as verified ground truth",
+      "status": "PASS",
+      "evidence": "Verified compute_evaluation_metrics() in services/analytics_service.py selects ONLY recordings with ground_truth_species_id IS NOT NULL AND is_demo = 0 AND p1.is_demo_prediction = 0. Live /api/analytics returns has_ground_truth=false, sample_count=0 even though 236 source_metadata rows exist."
+    },
+    {
+      "section": "2. Original BirdNET Predictions",
+      "name": "Original model predictions preserved after human validation and corrections",
+      "status": "PASS",
+      "evidence": "Verified submit_validation() never updates predictions table. Across all 6 rows in reviews, predictions.species_id == reviews.original_species_id (orig_pred_intact_in_reviews=true). On corrected recording WS-DEMO-003 (id=3), validated_species_id=5 remains separate from top1_pred_species_id=10."
+    },
+    {
+      "section": "2. Original BirdNET Predictions",
+      "name": "Prediction ranks and confidence values valid across all 1,085 rows",
+      "status": "PASS",
+      "evidence": "Verified SQLite predictions (1,085 rows: 1,061 with is_demo_prediction=0, 24 illustrative demo with is_demo_prediction=1): bad_ranks=0 (sequential 1..K per recording), bad_conf=0 (all within [0.0, 1.0])."
+    },
+    {
+      "section": "3. Human Validation",
+      "name": "All six validation statuses supported; live DB distribution consistent",
+      "status": "PASS",
+      "evidence": "Verified schema CHECK constraint supports ('pending','approved','corrected','uncertain','rejected','expert_review'). Live counts: approved=2, corrected=1, uncertain=2, expert_review=1, pending=241, rejected=0 (sum=247). Note: rejected workflow is verified in isolated pytest (0 live rows rejected)."
+    },
+    {
+      "section": "3. Human Validation",
+      "name": "Review history, reviewer attribution, and separate corrected labels preserved",
+      "status": "PASS",
+      "evidence": "Verified all 6 review rows retain reviewer_name, action, validation_status, original_prediction_id, original_species_id, corrected_species_id, notes, and reviewed_at; recordings.validated_species_id stores human labels separately from predictions."
+    },
+    {
+      "section": "4. Demo Isolation",
+      "name": "All 50 demo_dataset recordings have readable audio, metadata, and genuine BirdNET v3.0 predictions",
+      "status": "PASS",
+      "evidence": "Verified 50/50 files in demo_dataset/audio (PyAV unreadable=0), 50 rows in demo_dataset/metadata.csv across 28 species, and 217 genuine BirdNET predictions in SQLite (is_demo_prediction=0; missing_bn=0, fake_bn=0)."
+    },
+    {
+      "section": "4. Demo Isolation",
+      "name": "Illustrative demo predictions (is_demo_prediction=1) excluded from evaluation and confidence stats",
+      "status": "PASS",
+      "evidence": "Verified /api/analytics (scope=uploaded) reports total=239, confidence_total_predictions=239, has_ground_truth=false; /api/analytics?scope=demo reports total=8, confidence_distribution=[], excluded_demo_scope=true; /api/dashboard confidence_distribution sums to 239."
+    },
+    {
+      "section": "4. Demo Isolation",
+      "name": "/api/dashboard raw species_distribution mixes uploaded + demo unless filtered by Dashboard UI",
+      "status": "WARNING",
+      "evidence": "Verified dashboard.html JS filters /api/recordings client-side to Uploaded Only (61 taxa, 239 confidence predictions), while raw GET /api/dashboard still returns archive-wide unique_species=68 and total_recordings=247 unless scope is specified."
+    },
+    {
+      "section": "5. Exports",
+      "name": "All CSV export endpoints return HTTP 200 without mutating DB",
+      "status": "PASS",
+      "evidence": "/api/export/dataset.csv (247 rows), /api/export/validated.csv (3 rows), /api/export/metadata.csv (247 rows), /api/export/reviews.csv (6 rows) all returned HTTP 200 with identical pre/post DB counts."
+    },
+    {
+      "section": "5. Exports",
+      "name": "Source attribution, predictions, validation, and record origin visibility across CSV exports",
+      "status": "WARNING",
+      "evidence": "/api/export/validated.csv includes record_origin ('uploaded'/'demo') and /api/export/metadata.csv includes is_demo_sample, while /api/export/dataset.csv exposes is_demo_prediction ('model'/'demo') rather than record_origin and none of the 4 CSV exports include Xeno-canto source_metadata columns (source_common_name/source_scientific_name/licence_url). /api/export/reviews.csv also lacks record_origin."
+    },
+    {
+      "section": "5. Exports",
+      "name": "Currently exported validated.csv rows are all seeded demo records",
+      "status": "WARNING",
+      "evidence": "All 3 rows currently returned by /api/export/validated.csv (WS-DEMO-001, WS-DEMO-002, WS-DEMO-003) carry record_origin='demo' because 0 of 239 uploaded recordings have been approved or corrected yet."
+    },
+    {
+      "section": "6. Dataset Integrity",
+      "name": "Original 241-file Xeno-canto dataset intact",
+      "status": "PASS",
+      "evidence": "Verified 241 audio files under data/xeno_canto/audio (240 active + 1 in invalid_audio) and 240 rows in data/xeno_canto/audio/metadata.csv."
+    },
+    {
+      "section": "6. Dataset Integrity",
+      "name": "50-recording demo_dataset intact",
+      "status": "PASS",
+      "evidence": "Verified 50 audio files, 50 metadata rows, 28 distinct scientific species in demo_dataset/."
+    },
+    {
+      "section": "6. Dataset Integrity",
+      "name": "SQLite database row counts match expected baseline",
+      "status": "PASS",
+      "evidence": "Verified pre/post snapshot: recordings=247, species=423, predictions=1085, reviews=6, source_metadata=236 (reviewers=3, bulk_import_runs=11)."
+    },
+    {
+      "section": "7. Tests and Routes",
+      "name": "Complete pytest suite passes on isolated test databases",
+      "status": "PASS",
+      "evidence": "python -m pytest -v: 11 passed in 3.87s covering seeded dashboard, empty ground-truth gate, upload analysis, validation preservation, CSV exports, error preservation, BirdNET CSV parsing, bulk import, detection-window playback, analytics scopes, and source vs BirdNET attribution."
+    },
+    {
+      "section": "7. Tests and Routes",
+      "name": "All 9 page views & analytics scopes return HTTP 200",
+      "status": "PASS",
+      "evidence": "Verified HTTP 200 for /, /recordings, /analysis, /validation, /analytics, /analytics?scope=demo, /export, /bulk-import, /about."
+    },
+    {
+      "section": "7. Tests and Routes",
+      "name": "Verified facts distinguished from assumptions in audit scope",
+      "status": "PASS",
+      "evidence": "Live DB queries executed via sqlite3 read-only URI (?mode=ro); UI mutations (approve/correct/reject/ground-truth) verified via isolated tmp_path pytest tests without touching live wildsound.db; live ground-truth confusion matrix path is verified by unit test rather than live DB rows because live ground_truth_species_id count is 0."
+    }
+  ],
+  "db_counts_verified": {
+    "recordings": 247,
+    "species": 423,
+    "predictions": 1085,
+    "reviews": 6,
+    "reviewers": 3,
+    "source_metadata": 236,
+    "bulk_import_runs": 11
+  },
+  "issues_needing_attention": [
+    "WARNING [Exports]: /api/export/dataset.csv and /api/export/reviews.csv do not yet include a record_origin ('uploaded'/'demo') column or Xeno-canto source_metadata columns (source_common_name, source_scientific_name, source_recording_id, licence_url); /api/export/validated.csv includes record_origin but omits source_metadata.",
+    "WARNING [Operational / Demo Readiness]: Only demo recordings are currently approved/corrected (3 rows in validated.csv, all record_origin='demo'), and 0 uploaded recordings have ground_truth_species_id assigned, so Dataset Analytics evaluation metrics remain in empty state until real ground-truth labels are added.",
+    "WARNING [API Consistency]: GET /api/dashboard still uses scope='all' by default (returning unique_species=68 across uploaded + demo) while Dashboard UI separates them client-side via /api/recordings; adding an explicit scope parameter or separate uploaded_species_distribution in /api/dashboard would align API consumers with UI separation."
+  ]
+}

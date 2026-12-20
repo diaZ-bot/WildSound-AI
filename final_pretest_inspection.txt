@@ -1,0 +1,135 @@
+================================================================================
+WILDSOUND AI — READ-ONLY PRE-TEST INSPECTION REPORT
+================================================================================
+Generated (UTC): 2026-12-16T11:23:00Z
+Project:         C:\Users\ZAID\Downloads\gamedev\asip\wildsound_ai
+Mode:            Strictly READ-ONLY (SQLite opened via ?mode=ro; zero code, config,
+                 SQLite, audio, prediction, or validation changes performed)
+Summary:         10/10 areas inspected -> 8 PASS, 2 WARNING (non-blocking), 0 FAIL
+
+--------------------------------------------------------------------------------
+FILES INSPECTED
+--------------------------------------------------------------------------------
+- app.py
+- config.py
+- services/analytics_service.py
+- services/audio_service.py
+- services/classification_service.py
+- services/validation_service.py
+- database/db.py & database/schema.sql
+- database/wildsound.db (read-only URI ?mode=ro)
+- templates/base.html, dashboard.html, recordings.html, analysis.html,
+  validation.html, analytics.html, export.html, bulk_import.html, about.html
+- static/css/style.css, static/js/app.js, static/js/charts.js,
+  static/js/vendor/chart.umd.min.js
+- tests/test_app.py
+- demo_dataset/metadata.csv & demo_dataset/audio/ (prior benchmark metrics noted)
+
+--------------------------------------------------------------------------------
+SECTION-BY-SECTION INSPECTION RESULTS
+--------------------------------------------------------------------------------
+
+1. FLASK STARTUP AND ROUTES — [PASS]
+   - Verified create_app() initializes cleanly: CLASSIFIER_BACKEND='birdnet',
+     UPLOAD_FOLDER='C:\Users\ZAID\Downloads\gamedev\asip\wildsound_ai\uploads'.
+   - All 11 tested page views returned HTTP 200:
+     /, /recordings, /analysis, /analysis/13, /validation, /validation/13,
+     /analytics, /analytics?scope=demo, /export, /bulk-import, /about.
+   - Note: Browser requests to /favicon.ico return 404 (harmless; no favicon
+     file/route defined).
+
+2. DASHBOARD AND API ENDPOINTS — [PASS]
+   - GET /api/dashboard -> HTTP 200:
+     archive_totals={total_recordings: 247, uploaded_recordings: 239, demo_recordings: 8}
+     uploaded_metrics={total_recordings: 239, unique_species: 61, confidence_total_predictions: 239}
+     demo_metrics={total_recordings: 8, unique_species: 7, confidence_distribution: []}
+   - GET /api/dashboard?scope=uploaded -> total_recordings=239, unique_species=61.
+   - GET /api/dashboard?scope=demo -> total_recordings=8, confidence_distribution=[].
+   - GET /api/recordings (247), /api/species (423), /api/reviewers (3),
+     /api/bulk-import/status (total_xc_imported=236) -> all HTTP 200.
+   - Headless Edge rendered / cleanly offline via local Chart.js v4.4.4,
+     mounting all 4 charts: dash-species-chart, dash-activity-chart,
+     dash-validation-chart, dash-confidence-chart.
+
+3. RECORDING LIBRARY AND AUDIO PLAYBACK — [PASS]
+   - GET /recordings returned HTTP 200 with multipart upload form
+     (enctype="multipart/form-data") and client-side pagination controls
+     (id="library-pagination").
+   - Audio serving verified on XC-568941 (/uploads/xc_568941_XC568941-b02c.mp3):
+     HTTP 200 (610,391 bytes) and HTTP 206 Partial Content (Range: bytes=0-1023)
+     for browser timeline seeking.
+
+4. BIRDNET PREDICTION DISPLAY — [PASS]
+   - Checked XC-568941 (/api/recordings/13 and /analysis/13): 5 ranked predictions
+     present, top-1 = Indian Peafowl (confidence 0.9444, is_demo_prediction=0).
+   - /analysis/13 renders 'BirdNET v3.0 Output' badge and `.jump-window-btn`
+     detection window Play buttons without error.
+
+5. WAVEFORM AND SPECTROGRAM — [PASS]
+   - GET /api/recordings/13/analysis returned HTTP 200 using backend='librosa':
+     sample_rate=22050, duration=54.185s, peak_frequency_hz=1787.3,
+     waveform bins=280, spectrogram shape=(80, 160), spectrum frequencies=64.
+   - Headless Edge rendered /analysis/13 cleanly with #spectrum-chart mounted and
+     waveform/spectrogram canvases initialized.
+
+6. HUMAN VALIDATION WORKFLOW — [PASS]
+   - GET /validation/13 returned HTTP 200 containing all 5 validation action
+     buttons (approve, correct, uncertain, reject, expert_review), independent
+     ground-truth selector (#gt-species-select), and separate Xeno-canto Source
+     Attribution panel.
+   - Live workflow mutations NOT executed (read-only rule); workflow logic verified
+     on isolated temp SQLite databases inside pytest.
+
+7. ANALYTICS AND UPLOADED/DEMO SCOPE SEPARATION — [PASS (with operational note)]
+   - GET /api/analytics (default scope='uploaded') -> total_recordings=239,
+     confidence_total_predictions=239 (is_demo_prediction=0 only),
+     evaluation.has_ground_truth=False (0 independent ground-truth labels set;
+     236 source_metadata contributor rows are properly NOT used as ground truth).
+   - GET /api/analytics?scope=demo -> total_recordings=8, confidence_distribution=[],
+     evaluation.excluded_demo_scope=True.
+   - Headless Edge rendered /analytics cleanly offline with analytics-species-chart
+     and analytics-conf-chart mounted.
+   - Note: Because live ground_truth_recordings=0, Dataset Analytics shows its
+     informative empty state for Classifier Evaluation Metrics (expected honest behavior).
+
+8. CSV EXPORTS — [WARNING]
+   - [PASS] All 4 endpoints return HTTP 200 and output consistent `record_origin`
+     plus all 6 Xeno-canto `source_*` attribution columns via LEFT JOIN:
+     - /api/export/dataset.csv:   247 rows, 24 cols (has_origin=True, has_src=True)
+     - /api/export/validated.csv:   3 rows, 18 cols (has_origin=True, has_src=True)
+     - /api/export/metadata.csv:  247 rows, 25 cols (has_origin=True, has_src=True)
+     - /api/export/reviews.csv:     6 rows, 20 cols (has_origin=True, has_src=True)
+   - [WARNING 1] UI badge sync: templates/export.html displays schema pills including
+     `record_origin`, but does not yet list the newly standardized `source_common_name`
+     / `source_*` attribution pills on the export cards.
+   - [WARNING 2] Live validated.csv rows: All 3 currently validated rows in SQLite
+     (WS-DEMO-001..003) carry `record_origin='demo'`; 0 uploaded recordings are
+     approved/corrected yet.
+
+9. SQLITE CONNECTION AND DATABASE INTEGRITY — [PASS]
+   - PRAGMA integrity_check -> 'ok'
+   - PRAGMA foreign_key_check -> 0 issues
+   - Exact row counts identical before & after entire inspection:
+     recordings=247, species=423, predictions=1085, reviews=6,
+     reviewers=3, source_metadata=236, bulk_import_runs=11.
+
+10. EXISTING AUTOMATED TESTS — [PASS (with minor offline CSS note)]
+   - `.\.venv\Scripts\python.exe -m pytest -v` -> 12 passed in 4.13s (tests/test_app.py).
+   - [WARNING 3] Minor offline dependency note: static/css/style.css line 3 imports
+     Google Fonts from fonts.googleapis.com (non-blocking; gracefully falls back to
+     local system fonts offline) and no /favicon.ico exists (harmless 404 in browser).
+
+--------------------------------------------------------------------------------
+PROBLEMS DISCOVERED (REPORT ONLY — NOT FIXED)
+--------------------------------------------------------------------------------
+1. [WARNING - Minor UI mismatch] templates/export.html card schema pills do not list
+   `source_common_name` and the other 5 `source_*` columns that the CSV export
+   endpoints now output.
+2. [WARNING - Operational Demo State] All 3 rows currently in validated.csv are demo
+   records (`WS-DEMO-001..003`), and 0 uploaded records have ground_truth_species_id
+   set (Classifier Evaluation Metrics displays empty state unless an uploaded clip
+   is given an independent ground-truth label during demonstration).
+3. [INFO/WARNING - Offline Webfont & Favicon] Google Fonts import in style.css relies
+   on internet (falls back cleanly to system fonts offline), and missing /favicon.ico
+   logs a minor HTTP 404 per browser page load.
+================================================================================

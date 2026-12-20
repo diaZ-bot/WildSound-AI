@@ -1,0 +1,389 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="stack-lg">
+    <!-- Bulk Import Header -->
+    <section class="workspace-header">
+        <div>
+            <div class="workspace-eyebrow">Xeno-canto Archive Pipeline &middot; Sequential BirdNET v3.0</div>
+            <h2 class="workspace-title">Bulk Xeno-canto Import Dashboard</h2>
+            <p class="workspace-desc">
+                Discover recordings under <span class="mono">{{ audio_dir }}</span>, map metadata from <span class="mono">{{ metadata_csv }}</span> into SQLite with automatic backup &amp; duplicate protection, and run BirdNET v3.0 sequentially.
+            </p>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-secondary" id="btn-dry-run">Run Dry-Run</button>
+            <button type="button" class="btn btn-soft" id="btn-test-3">Test Import (3 Recordings)</button>
+            <button type="button" class="btn btn-primary" id="btn-start-import">Start Import</button>
+            <button type="button" class="btn btn-soft" id="btn-resume-import">Resume Import</button>
+            <button type="button" class="btn btn-danger" id="btn-stop-import" style="display: none;">Stop Safely</button>
+        </div>
+    </section>
+
+    <div class="notice-banner">
+        <div>
+            <strong>Safety &amp; Data Integrity:</strong>
+            Before any non-dry-run import begins, SQLite is backed up automatically. Already-imported Xeno-canto IDs (<strong>{{ bulk_status.total_xc_imported }}</strong> currently in database) are skipped automatically, original Xeno-canto labels &amp; licences are preserved in <code>source_metadata</code>, and every imported recording enters <code>pending</code> human validation.
+        </div>
+    </div>
+
+    <!-- Live Counters -->
+    {% set run = bulk_status.latest_run %}
+    <section class="grid-3">
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <span class="kpi-label">Audio Files Discovered</span>
+                <span class="kpi-icon" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                </span>
+            </div>
+            <div class="kpi-value mono" id="bi-total-files">{{ run.total_audio_files if run else 0 }}</div>
+            <div class="kpi-foot">Metadata records found: <strong id="bi-meta-found">{{ run.metadata_records_found if run else 0 }}</strong></div>
+        </div>
+
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <span class="kpi-label">Successfully Imported</span>
+                <span class="kpi-icon" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+                </span>
+            </div>
+            <div class="kpi-value mono" id="bi-imported" style="color: var(--emerald-400);">{{ run.imported_count if run else 0 }}</div>
+            <div class="kpi-foot">BirdNET analyses completed: <strong id="bi-birdnet-done">{{ run.birdnet_completed_count if run else 0 }}</strong></div>
+        </div>
+
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <span class="kpi-label">Failed / Skipped</span>
+                <span class="kpi-icon" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                </span>
+            </div>
+            <div class="kpi-value mono">
+                <span id="bi-failed" style="color: var(--status-rejected-fg);">{{ run.failed_count if run else 0 }}</span>
+                <span style="color: var(--text-muted); font-size: 18px;"> / </span>
+                <span id="bi-skipped">{{ run.skipped_duplicates_count if run else 0 }}</span>
+            </div>
+            <div class="kpi-foot">
+                Missing metadata: <strong id="bi-missing">{{ run.missing_metadata_count if run else 0 }}</strong>
+                &middot; Invalid files: <strong id="bi-invalid">{{ run.invalid_files_count if run else 0 }}</strong>
+            </div>
+        </div>
+    </section>
+
+    <!-- Current Progress Card -->
+    <section class="card">
+        <div class="card-header">
+            <div>
+                <h2 class="card-title">Current Import Progress</h2>
+                <p class="card-subtitle" id="bi-progress-sub">
+                    {% if run %}
+                        Last run #{{ run.id }} ({{ run.mode }}) &middot; Backup: <span class="mono">{{ run.backup_path or 'N/A (dry run)' }}</span>
+                    {% else %}
+                        No bulk import run executed yet. Start with Dry-Run to inspect all files.
+                    {% endif %}
+                </p>
+            </div>
+            <span class="badge {{ 'badge-pending' if bulk_status.is_running else ('badge-approved' if run and run.status == 'completed' else 'badge-demo') }}" id="bi-status-badge">
+                {% if bulk_status.is_running %}Running{% elif run %}{{ run.status|title }}{% else %}Idle{% endif %}
+            </span>
+        </div>
+
+        {% set total_target = run.matched_count if run and run.matched_count else 0 %}
+        {% set cur_idx = run.current_index if run else 0 %}
+        {% set pct = ((cur_idx / total_target) * 100)|round(1) if total_target > 0 else 0 %}
+        <div style="display: flex; justify-content: space-between; font-size: 12.5px; margin-bottom: 6px; color: var(--text-secondary);">
+            <span id="bi-current-file">
+                {% if bulk_status.is_running and run and run.current_filename %}
+                    Processing {{ run.current_filename }} ({{ cur_idx }} / {{ total_target }})...
+                {% elif run %}
+                    Processed {{ cur_idx }} of {{ total_target }} planned recording(s) &middot; Total XC in DB: {{ bulk_status.total_xc_imported }}
+                {% else %}
+                    Ready to scan Xeno-canto directory.
+                {% endif %}
+            </span>
+            <span class="mono" id="bi-progress-pct">{{ pct }}%</span>
+        </div>
+        <div class="progress-track">
+            <div class="progress-fill" id="bi-progress-bar" style="width: {{ pct }}%;"></div>
+        </div>
+    </section>
+
+    <!-- Dry-Run Inspection Summary (populated when Dry-Run runs) -->
+    <section class="card" id="bi-dryrun-panel" style="display: none;">
+        <div class="card-header">
+            <div>
+                <h2 class="card-title">Dry-Run Discovery Report</h2>
+                <p class="card-subtitle">Preview of files matched with metadata.csv before any database or upload modification</p>
+            </div>
+            <span class="badge badge-approved">No DB Changes Made</span>
+        </div>
+        <div id="bi-dryrun-body" class="stack-md"></div>
+    </section>
+
+    <!-- Failed, Missing Metadata, Invalid & Skipped Tables -->
+    <section class="grid-2">
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <h2 class="card-title">Failed Recordings</h2>
+                    <p class="card-subtitle">Recordings that failed audio extraction or BirdNET inference</p>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>XC ID</th>
+                            <th>Filename</th>
+                            <th>Failure Reason</th>
+                        </tr>
+                    </thead>
+                    <tbody id="bi-failed-tbody">
+                        {% for item in bulk_status.failed_items %}
+                        <tr>
+                            <td class="mono">{{ item.xc_id or '—' }}</td>
+                            <td class="mono" style="font-size: 11.5px;">{{ item.filename }}</td>
+                            <td style="color: var(--status-rejected-fg);">{{ item.error_reason }}</td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="3" style="text-align: center; color: var(--text-muted);">No failed recordings recorded.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <h2 class="card-title">Unmatched / Invalid / Skipped Files</h2>
+                    <p class="card-subtitle">Missing metadata, quarantined invalid audio, and skipped duplicates</p>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Category</th>
+                            <th>Filename</th>
+                            <th>Reason</th>
+                        </tr>
+                    </thead>
+                    <tbody id="bi-issues-tbody">
+                        {% for item in bulk_status.invalid_items + bulk_status.missing_items + bulk_status.skipped_items[:25] %}
+                        <tr>
+                            <td><span class="badge badge-demo">{{ item.status.replace('_', ' ')|title }}</span></td>
+                            <td class="mono" style="font-size: 11.5px;">{{ item.filename }}</td>
+                            <td style="color: var(--text-secondary);">{{ item.error_reason }}</td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="3" style="text-align: center; color: var(--text-muted);">Run Dry-Run or Start Import to inspect file status.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const btnDryRun = document.getElementById("btn-dry-run");
+    const btnTest3 = document.getElementById("btn-test-3");
+    const btnStart = document.getElementById("btn-start-import");
+    const btnResume = document.getElementById("btn-resume-import");
+    const btnStop = document.getElementById("btn-stop-import");
+
+    let pollTimer = null;
+
+    function escapeHtml(s) {
+        const d = document.createElement("div");
+        d.textContent = s == null ? "" : String(s);
+        return d.innerHTML;
+    }
+
+    function setRunningUI(running) {
+        btnDryRun.disabled = running;
+        btnTest3.disabled = running;
+        btnStart.disabled = running;
+        btnResume.disabled = running;
+        btnStop.style.display = running ? "inline-flex" : "none";
+    }
+
+    function updateStatusUI(data) {
+        setRunningUI(Boolean(data.is_running));
+        WildSound.refreshNavCounts?.();
+        const run = data.latest_run;
+        if (!run) return;
+
+        document.getElementById("bi-total-files").textContent = run.total_audio_files || 0;
+        document.getElementById("bi-meta-found").textContent = run.metadata_records_found || 0;
+        document.getElementById("bi-imported").textContent = run.imported_count || 0;
+        document.getElementById("bi-birdnet-done").textContent = run.birdnet_completed_count || 0;
+        document.getElementById("bi-failed").textContent = run.failed_count || 0;
+        document.getElementById("bi-skipped").textContent = run.skipped_duplicates_count || 0;
+        document.getElementById("bi-missing").textContent = run.missing_metadata_count || 0;
+        document.getElementById("bi-invalid").textContent = run.invalid_files_count || 0;
+
+        const target = run.matched_count || 0;
+        const idx = run.current_index || 0;
+        const pct = target > 0 ? Math.min(100, (idx / target) * 100).toFixed(1) : "0.0";
+        document.getElementById("bi-progress-pct").textContent = `${pct}%`;
+        document.getElementById("bi-progress-bar").style.width = `${pct}%`;
+
+        const badge = document.getElementById("bi-status-badge");
+        badge.className = `badge ${data.is_running ? "badge-pending" : (run.status === "completed" ? "badge-approved" : "badge-demo")}`;
+        badge.textContent = data.is_running ? "Running" : run.status;
+
+        document.getElementById("bi-progress-sub").innerHTML =
+            `Run #${run.id} (${escapeHtml(run.mode)}) &middot; Backup: <span class="mono">${escapeHtml(run.backup_path || "N/A (dry run)")}</span>`;
+        document.getElementById("bi-current-file").textContent = data.is_running && run.current_filename
+            ? `Processing ${run.current_filename} (${idx} / ${target})...`
+            : `Processed ${idx} of ${target} planned recording(s) · Total XC in DB: ${data.total_xc_imported}`;
+
+        const failedBody = document.getElementById("bi-failed-tbody");
+        if (data.failed_items && data.failed_items.length > 0) {
+            failedBody.innerHTML = data.failed_items.map((it) => `
+                <tr>
+                    <td class="mono">${escapeHtml(it.xc_id || "—")}</td>
+                    <td class="mono" style="font-size: 11.5px;">${escapeHtml(it.filename)}</td>
+                    <td style="color: var(--status-rejected-fg);">${escapeHtml(it.error_reason)}</td>
+                </tr>
+            `).join("");
+        } else {
+            failedBody.innerHTML = `<tr><td colspan="3" style="text-align: center; color: var(--text-muted);">No failed recordings recorded.</td></tr>`;
+        }
+
+        const issueItems = [
+            ...(data.invalid_items || []),
+            ...(data.missing_items || []),
+            ...((data.skipped_items || []).slice(0, 25)),
+        ];
+        const issuesBody = document.getElementById("bi-issues-tbody");
+        if (issueItems.length > 0) {
+            issuesBody.innerHTML = issueItems.map((it) => `
+                <tr>
+                    <td><span class="badge badge-demo">${escapeHtml(it.status.replace("_", " "))}</span></td>
+                    <td class="mono" style="font-size: 11.5px;">${escapeHtml(it.filename)}</td>
+                    <td style="color: var(--text-secondary);">${escapeHtml(it.error_reason)}</td>
+                </tr>
+            `).join("");
+        }
+    }
+
+    async function pollStatus() {
+        try {
+            const res = await fetch("/api/bulk-import/status");
+            const data = await res.json();
+            updateStatusUI(data);
+            if (!data.is_running && pollTimer) {
+                clearInterval(pollTimer);
+                pollTimer = null;
+                WildSound.showToast("Bulk import job finished.");
+            }
+        } catch {}
+    }
+
+    function ensurePolling() {
+        if (!pollTimer) {
+            pollTimer = setInterval(pollStatus, 2000);
+        }
+    }
+
+    {% if bulk_status.is_running %}
+    setRunningUI(true);
+    ensurePolling();
+    {% endif %}
+
+    btnDryRun.addEventListener("click", async () => {
+        btnDryRun.disabled = true;
+        btnDryRun.textContent = "Scanning...";
+        try {
+            const res = await fetch("/api/bulk-import/dry-run", { method: "POST" });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || "Dry-run failed.");
+
+            const panel = document.getElementById("bi-dryrun-panel");
+            const body = document.getElementById("bi-dryrun-body");
+            panel.style.display = "block";
+            const skippedInvalid = data.skipped_invalid_audio || [];
+            const readyFiles = data.files_ready_for_import || [];
+            body.innerHTML = `
+                <div class="grid-4">
+                    <div class="result-kpi"><div class="result-kpi-label">Total Audio Files Found</div><div class="result-kpi-val mono">${data.total_audio_files_found}</div></div>
+                    <div class="result-kpi"><div class="result-kpi-label">Skipped (invalid_audio)</div><div class="result-kpi-val mono" style="color: var(--status-pending-fg);">${data.skipped_invalid_audio_count}</div></div>
+                    <div class="result-kpi"><div class="result-kpi-label">Ready for Import</div><div class="result-kpi-val mono" style="color: var(--emerald-400);">${data.files_ready_for_import_count}</div></div>
+                    <div class="result-kpi"><div class="result-kpi-label">Duplicates / Missing Meta</div><div class="result-kpi-val mono">${data.skipped_duplicates_count} / ${data.missing_metadata_count}</div></div>
+                </div>
+                ${skippedInvalid.length ? `
+                <div>
+                    <div style="font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px;">Files Skipped Inside invalid_audio</div>
+                    <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+                        ${skippedInvalid.map(f => `<span class="schema-pill">${escapeHtml(f.relative_path || f.filename)}</span>`).join("")}
+                    </div>
+                </div>` : ""}
+                <div>
+                    <div style="font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px;">Files Ready for Import (${readyFiles.length})</div>
+                    <div class="table-wrap" style="max-height: 280px; overflow-y: auto;">
+                        <table class="data-table">
+                            <thead><tr><th>XC ID</th><th>Species</th><th>Relative Path</th></tr></thead>
+                            <tbody>
+                                ${readyFiles.map(f => `
+                                    <tr>
+                                        <td class="mono">XC-${escapeHtml(f.xc_id)}</td>
+                                        <td>${escapeHtml(f.common_name || f.scientific_name || "Unknown")}</td>
+                                        <td class="mono" style="font-size: 11.5px;">${escapeHtml(f.relative_path)}</td>
+                                    </tr>
+                                `).join("") || `<tr><td colspan="3" style="text-align:center;color:var(--text-muted);">No remaining files ready for import.</td></tr>`}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+            await pollStatus();
+            WildSound.showToast(`Dry-run complete: ${data.files_ready_for_import_count} ready, ${data.skipped_invalid_audio_count} skipped in invalid_audio.`);
+        } catch (err) {
+            WildSound.showToast(err.message, "error");
+        } finally {
+            btnDryRun.disabled = false;
+            btnDryRun.textContent = "Run Dry-Run";
+        }
+    });
+
+    async function launchImport(limit, label) {
+        const ok = await WildSound.confirmDialog({
+            title: `${label}?`,
+            message: "WildSound AI will back up SQLite, copy matched recordings into uploads/, preserve Xeno-canto metadata, and run BirdNET v3.0 sequentially.",
+            confirmText: label,
+        });
+        if (!ok) return;
+
+        try {
+            const res = await fetch("/api/bulk-import/start", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ limit }),
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || "Failed to start import.");
+            setRunningUI(true);
+            ensurePolling();
+            WildSound.showToast(`${label} started in background.`);
+        } catch (err) {
+            WildSound.showToast(err.message, "error");
+        }
+    }
+
+    btnTest3.addEventListener("click", () => launchImport(3, "Test Import (3 Recordings)"));
+    btnStart.addEventListener("click", () => launchImport(null, "Start Full Import"));
+    btnResume.addEventListener("click", () => launchImport(null, "Resume Import"));
+
+    btnStop.addEventListener("click", async () => {
+        await fetch("/api/bulk-import/stop", { method: "POST" });
+        WildSound.showToast("Stop requested; finishing active recording cleanly...");
+    });
+});
+</script>
+{% endblock %}

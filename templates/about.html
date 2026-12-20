@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="stack-lg">
+    <section class="workspace-header">
+        <div>
+            <div class="workspace-eyebrow">ASIP Problem B11 &middot; Scientific Bioacoustics</div>
+            <h2 class="workspace-title">WildSound AI — Identifying Species by Sound</h2>
+            <p class="workspace-desc">
+                A human-in-the-loop passive acoustic monitoring workstation built for wildlife researchers to inspect field audio, run BirdNET v3.0 inference, verify predictions, and export reproducible biodiversity datasets.
+            </p>
+        </div>
+        <span class="badge badge-approved">BirdNET v3.0 + Librosa + SQLite</span>
+    </section>
+
+    <section class="grid-3">
+        <div class="card">
+            <div class="kpi-icon" style="margin-bottom: 12px;" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12h2l2-4 3 8 3-11 3 13 2-6h5"/></svg>
+            </div>
+            <h3 class="card-title" style="margin-bottom: 6px;">1. Real Signal Inspection</h3>
+            <p style="margin: 0; font-size: 13px; color: var(--text-secondary);">
+                Extracts min/max/RMS waveform envelopes, STFT spectrograms (dB), spectral centroids, and average frequency spectra directly from uploaded audio via Librosa and NumPy.
+            </p>
+        </div>
+
+        <div class="card">
+            <div class="kpi-icon" style="margin-bottom: 12px;" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/></svg>
+            </div>
+            <h3 class="card-title" style="margin-bottom: 6px;">2. BirdNET v3.0 Pipeline</h3>
+            <p style="margin: 0; font-size: 13px; color: var(--text-secondary);">
+                Executes BirdNET v3.0 (PyTorch) in an isolated worker process, generates segment-level CSV outputs, parses confidence scores and timestamps, and persists species detections to SQLite.
+            </p>
+        </div>
+
+        <div class="card">
+            <div class="kpi-icon" style="margin-bottom: 12px;" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            </div>
+            <h3 class="card-title" style="margin-bottom: 6px;">3. Scientific Integrity</h3>
+            <p style="margin: 0; font-size: 13px; color: var(--text-secondary);">
+                Preserves original model predictions separately from human corrections and computes Precision, Recall, F1-score, and Confusion Matrices only when independent ground-truth labels exist.
+            </p>
+        </div>
+    </section>
+
+    <section class="grid-2">
+        <div class="card">
+            <h3 class="card-title" style="margin-bottom: 10px;">Technology Stack</h3>
+            <ul style="margin: 0; padding-left: 18px; color: var(--text-secondary); line-height: 1.85; font-size: 13px;">
+                <li><strong>Backend:</strong> Python 3.15, Flask 3, SQLite3 (<code>recordings</code>, <code>predictions</code>, <code>species</code>, <code>reviews</code>, <code>reviewers</code>)</li>
+                <li><strong>Acoustic AI:</strong> BirdNET v3.0 (PyTorch) isolated worker process with CSV detection parsing</li>
+                <li><strong>Signal Processing:</strong> Librosa, NumPy, SciPy, SoundFile</li>
+                <li><strong>Frontend:</strong> HTML5, CSS3 (Dark/Light/System tokens), Vanilla JS, HTML5 Canvas, Chart.js</li>
+            </ul>
+        </div>
+        <div class="card">
+            <h3 class="card-title" style="margin-bottom: 10px;">Research Workflow</h3>
+            <ol style="margin: 0; padding-left: 18px; color: var(--text-secondary); line-height: 1.85; font-size: 13px;">
+                <li>Upload WAV, MP3, FLAC, OGG, or M4A recording with site &amp; date metadata.</li>
+                <li>Inspect real waveform, STFT spectrogram, frequency spectrum, and BirdNET timestamps.</li>
+                <li>Approve, correct, mark uncertain, reject, or escalate in Species Validation.</li>
+                <li>Track species distribution &amp; ground-truth metrics, then export validated CSVs.</li>
+            </ol>
+        </div>
+    </section>
+</div>
+{% endblock %}

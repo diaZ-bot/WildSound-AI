@@ -1,0 +1,311 @@
+{
+  "total_selected": 50,
+  "unique_species": 28,
+  "selected_ids": [
+    "95807",
+    "568941",
+    "571156",
+    "1071555",
+    "165828",
+    "959369",
+    "156567",
+    "426421",
+    "953690",
+    "1067880",
+    "953995",
+    "954022",
+    "953948",
+    "953975",
+    "134108",
+    "138653",
+    "178554",
+    "772636",
+    "215865",
+    "524354",
+    "881010",
+    "473855",
+    "668357",
+    "889114",
+    "1067562",
+    "426650",
+    "426652",
+    "946551",
+    "946556",
+    "156722",
+    "950813",
+    "950817",
+    "951855",
+    "951878",
+    "951881",
+    "946531",
+    "946536",
+    "149604",
+    "409718",
+    "288511",
+    "407646",
+    "150138",
+    "547437",
+    "89902",
+    "960252",
+    "1067461",
+    "1067470",
+    "114304",
+    "114354",
+    "946470"
+  ],
+  "recordings_per_species": {
+    "Anas acuta": {
+      "common_name": "Northern Pintail",
+      "count": 1,
+      "ids": [
+        "95807"
+      ]
+    },
+    "Anas poecilorhyncha": {
+      "common_name": "Indian Spot-billed Duck",
+      "count": 2,
+      "ids": [
+        "568941",
+        "571156"
+      ]
+    },
+    "Anser anser": {
+      "common_name": "Greylag Goose",
+      "count": 1,
+      "ids": [
+        "1071555"
+      ]
+    },
+    "Anser indicus": {
+      "common_name": "Bar-headed Goose",
+      "count": 2,
+      "ids": [
+        "165828",
+        "959369"
+      ]
+    },
+    "Arborophila atrogularis": {
+      "common_name": "White-cheeked Partridge",
+      "count": 2,
+      "ids": [
+        "156567",
+        "426421"
+      ]
+    },
+    "Arborophila mandellii": {
+      "common_name": "Chestnut-breasted Partridge",
+      "count": 2,
+      "ids": [
+        "953690",
+        "1067880"
+      ]
+    },
+    "Arborophila rufogularis": {
+      "common_name": "Rufous-throated Partridge",
+      "count": 2,
+      "ids": [
+        "953995",
+        "954022"
+      ]
+    },
+    "Arborophila torqueola": {
+      "common_name": "Hill Partridge",
+      "count": 2,
+      "ids": [
+        "953948",
+        "953975"
+      ]
+    },
+    "Catreus wallichii": {
+      "common_name": "Cheer Pheasant",
+      "count": 2,
+      "ids": [
+        "134108",
+        "138653"
+      ]
+    },
+    "Dendrocygna javanica": {
+      "common_name": "Lesser Whistling Duck",
+      "count": 2,
+      "ids": [
+        "178554",
+        "772636"
+      ]
+    },
+    "Ducula cuprea": {
+      "common_name": "Malabar Imperial Pigeon",
+      "count": 1,
+      "ids": [
+        "215865"
+      ]
+    },
+    "Galloperdix lunulata": {
+      "common_name": "Painted Spurfowl",
+      "count": 2,
+      "ids": [
+        "524354",
+        "881010"
+      ]
+    },
+    "Galloperdix spadicea": {
+      "common_name": "Red Spurfowl",
+      "count": 2,
+      "ids": [
+        "473855",
+        "668357"
+      ]
+    },
+    "Ithaginis cruentus": {
+      "common_name": "Blood Pheasant",
+      "count": 2,
+      "ids": [
+        "889114",
+        "1067562"
+      ]
+    },
+    "Lerwa lerwa": {
+      "common_name": "Snow Partridge",
+      "count": 2,
+      "ids": [
+        "426650",
+        "426652"
+      ]
+    },
+    "Lophophorus impejanus": {
+      "common_name": "Himalayan Monal",
+      "count": 2,
+      "ids": [
+        "946551",
+        "946556"
+      ]
+    },
+    "Lophophorus sclateri": {
+      "common_name": "Sclater's Monal",
+      "count": 1,
+      "ids": [
+        "156722"
+      ]
+    },
+    "Lophura leucomelanos": {
+      "common_name": "Kalij Pheasant",
+      "count": 2,
+      "ids": [
+        "950813",
+        "950817"
+      ]
+    },
+    "Pavo cristatus": {
+      "common_name": "Indian Peafowl",
+      "count": 3,
+      "ids": [
+        "951855",
+        "951878",
+        "951881"
+      ]
+    },
+    "Polyplectron bicalcaratum": {
+      "common_name": "Grey Peacock-Pheasant",
+      "count": 2,
+      "ids": [
+        "946531",
+        "946536"
+      ]
+    },
+    "Prinia lepida": {
+      "common_name": "Delicate Prinia",
+      "count": 2,
+      "ids": [
+        "149604",
+        "409718"
+      ]
+    },
+    "Pucrasia macrolopha": {
+      "common_name": "Koklass Pheasant",
+      "count": 2,
+      "ids": [
+        "288511",
+        "407646"
+      ]
+    },
+    "Sarkidiornis melanotos": {
+      "common_name": "Knob-billed Duck",
+      "count": 1,
+      "ids": [
+        "150138"
+      ]
+    },
+    "Spatula querquedula": {
+      "common_name": "Garganey",
+      "count": 1,
+      "ids": [
+        "547437"
+      ]
+    },
+    "Tadorna ferruginea": {
+      "common_name": "Ruddy Shelduck",
+      "count": 2,
+      "ids": [
+        "89902",
+        "960252"
+      ]
+    },
+    "Tragopan blythii": {
+      "common_name": "Blyth's Tragopan",
+      "count": 2,
+      "ids": [
+        "1067461",
+        "1067470"
+      ]
+    },
+    "Tragopan melanocephalus": {
+      "common_name": "Western Tragopan",
+      "count": 2,
+      "ids": [
+        "114304",
+        "114354"
+      ]
+    },
+    "Tragopan satyra": {
+      "common_name": "Satyr Tragopan",
+      "count": 1,
+      "ids": [
+        "946470"
+      ]
+    }
+  },
+  "missing_or_invalid_files": [
+    {
+      "id": "604990",
+      "filename": "invalid_audio\\XC604990-Common Hill-Partridge (Arborophila torqueola) #1.mp3",
+      "reason": "Skipped inside invalid_audio directory"
+    },
+    {
+      "id": "946525",
+      "filename": "Polyplectron_bicalcaratum\\XC946525-240119_MixPre-036-Polyplectron-bicalcaratum-Khari-Seijusa-Road-Pakke-TR-Arunachal-edited.wav",
+      "reason": "Audio file has no matching row in metadata.csv"
+    }
+  ],
+  "recordings_without_birdnet_predictions": [
+    {
+      "id": "215864",
+      "scientific_name": "Ducula cuprea",
+      "common_name": "Malabar Imperial Pigeon",
+      "filename": "XC215864-Goa Tambdi Surla Mountain Imperial Pigeon-1 05-May-2009 E PRL.mp3",
+      "reason": "Not imported in SQLite database (no BirdNET predictions stored)"
+    },
+    {
+      "id": "547608",
+      "scientific_name": "Arborophila torqueola",
+      "common_name": "Hill Partridge",
+      "filename": "XC547608-Hill Partridge2019-7-10-1.mp3",
+      "reason": "Not imported in SQLite database (no BirdNET predictions stored)"
+    },
+    {
+      "id": "547789",
+      "scientific_name": "Pucrasia macrolopha",
+      "common_name": "Koklass Pheasant",
+      "filename": "XC547789-Koklass Pheasant2019-4-21-2.mp3",
+      "reason": "Not imported in SQLite database (no BirdNET predictions stored)"
+    }
+  ]
+}

@@ -1,0 +1,125 @@
+================================================================================
+WILDSOUND AI — FINAL ISOLATED END-TO-END TEST REPORT
+================================================================================
+Generated (UTC): 2026-12-16T11:28:00Z
+Project:         C:\Users\ZAID\Downloads\gamedev\asip\wildsound_ai
+Test Suite:      tests/test_final_e2e.py + tests/test_app.py
+Production Code Modified: NONE (0 production files touched)
+
+--------------------------------------------------------------------------------
+1. ISOLATED TEST ENVIRONMENT PATHS
+--------------------------------------------------------------------------------
+Pytest Temp Root:      C:\Users\ZAID\AppData\Local\Temp\pytest-of-ZAID\
+Per-test DB Path:      <tmp_path>\isolated_e2e.db
+Per-test Upload Dir:   <tmp_path>\isolated_uploads\
+Per-test BirdNET Out:  <tmp_path>\isolated_birdnet_outputs\
+Per-test Backup Dir:   <tmp_path>\isolated_backups\
+Per-test XC Audio Dir: <tmp_path>\isolated_xc_audio\
+Per-test XC Meta CSV:  <tmp_path>\isolated_xc_metadata.csv
+
+Isolation Guards Enforced in `isolated_env` Fixture:
+- `DATABASE_PATH.resolve() != Config.DATABASE_PATH.resolve()`
+- `UPLOAD_FOLDER.resolve() != Config.UPLOAD_FOLDER.resolve()`
+- `BIRDNET_OUTPUT_FOLDER.resolve() != Config.BIRDNET_OUTPUT_FOLDER.resolve()`
+- `DATABASE_BACKUP_DIR.resolve() != Config.DATABASE_BACKUP_DIR.resolve()`
+- `XENO_CANTO_AUDIO_DIR.resolve() != Config.XENO_CANTO_AUDIO_DIR.resolve()`
+
+--------------------------------------------------------------------------------
+2. TEST RESULTS (16 PASSED, 0 FAILED)
+--------------------------------------------------------------------------------
+Suite Summary: 16 passed, 0 failed in 5.12s (including 4/4 in tests/test_final_e2e.py in 2.63s)
+
+A. New Isolated End-to-End Suite (tests/test_final_e2e.py):
+1. test_e2e_isolation_guard_and_all_routes ............................. [PASS]
+   - Verified isolated tmp_path storage and HTTP 200 on all 9 views:
+     /, /recordings, /analysis, /validation, /analytics, /analytics?scope=demo,
+     /export, /bulk-import, /about.
+2. test_e2e_upload_decoding_analysis_and_mocked_birdnet_boundary ....... [PASS]
+   - Verified temporary WAV upload into <tmp_path>\isolated_uploads, audio
+     metadata extraction (wav, 22050 Hz, ~1.5s), playback + Range HTTP 200/206,
+     Librosa waveform/spectrogram/spectrum API (~2600 Hz peak), BirdNET CSV
+     parsing into sequential ranks [1, 2], valid confidences [0.935, 0.412],
+     best detection window (3.0s–6.0s), is_demo_prediction=0, search/status/sort
+     filtering, and pagination controls.
+3. test_e2e_validation_actions_analytics_scopes_and_csv_exports ........ [PASS]
+   - Verified imported XC source_metadata + manual upload without source_metadata +
+     seeded demo recordings, all 5 validation actions (approve, correct,
+     uncertain, reject, expert_review), preservation of original BirdNET
+     predictions, exclusion of contributor source_metadata & demo records from
+     evaluation metrics, exact /api/dashboard & /api/analytics scope counts, and
+     all 4 CSV export endpoints (record_origin + LEFT JOIN source_* columns).
+4. test_e2e_invalid_audio_and_birdnet_failure_isolation ................ [PASS]
+   - Verified rejection of unsupported format (.txt -> 400), corrupt audio bytes
+     (400/422), BirdNET worker failure rollback (422), zero orphan files/DB rows.
+
+B. Existing Regression Suite (tests/test_app.py):
+- test_all_pages_load .................................................. [PASS]
+- test_seeded_dashboard_and_empty_ground_truth_analytics ............... [PASS]
+- test_upload_validation_and_audio_analysis ............................ [PASS]
+- test_human_validation_preserves_original_prediction .................. [PASS]
+- test_ground_truth_metrics_and_csv_exports ............................ [PASS]
+- test_post_recordings_preserves_metadata_on_error ..................... [PASS]
+- test_birdnet_csv_parsing_and_species_registration .................... [PASS]
+- test_bulk_import_dry_run_duplicate_protection_and_failure_reporting .. [PASS]
+- test_detection_window_playback_and_validation_preserves_source_metadata [PASS]
+- test_analytics_scopes_exclude_demo_and_contributor_metadata .......... [PASS]
+- test_recent_recordings_source_attribution_and_birdnet_distinction .... [PASS]
+- test_standardized_csv_exports_and_scoped_dashboard_api ............... [PASS]
+
+--------------------------------------------------------------------------------
+3. MOCKED VS. REAL BIRDNET OPERATIONS
+--------------------------------------------------------------------------------
+- Inside pytest (`tests/test_final_e2e.py` & `tests/test_app.py`):
+  `services.classification_service.subprocess.run` is MOCKED to emit realistic
+  BirdNET CSV output files into `<tmp_path>\isolated_birdnet_outputs` and test
+  non-zero worker failures cleanly in deterministic, offline, sandboxed CI.
+- Direct Isolated Real BirdNET Worker Verification (outside sandbox):
+  Executed `BirdNETAdapter(min_confidence=0.1, top_k=5).predict(...)` on a newly
+  generated 3.5s synthetic WAV inside a fresh `tempfile.TemporaryDirectory()`:
+  `BirdNET is_available() = True`, completed in 5.8s, generated CSV on disk,
+  returned 1 detection (`Music`, 0.8538). Zero production files were touched.
+  (Note [WARNING]: Inside restricted Windows sandboxes, BirdNET v3.0 worker raises
+  `PermissionError / WinError 5` when locking `AppData\Roaming\birdnet\acoustic-models\v3.0\.labels_setup.lock`;
+  under normal desktop execution `app.py` accesses that user cache normally.)
+
+--------------------------------------------------------------------------------
+4. SCIENTIFIC INTEGRITY CHECKS — [ALL PASS]
+--------------------------------------------------------------------------------
+- Original BirdNET predictions preserved under human corrections ........... [PASS]
+- Source attribution never treated as verified ground truth ................ [PASS]
+- Demo predictions excluded from classifier confidence & accuracy metrics .. [PASS]
+- Prediction confidence values strictly in [0.0, 1.0] ...................... [PASS]
+- Prediction ranks strictly sequential (1..K) .............................. [PASS]
+- Uploaded and demo records distinguishable across APIs, UI, and 4 CSVs .... [PASS]
+
+--------------------------------------------------------------------------------
+5. PROOF OF PRODUCTION IMMUTABILITY (BEFORE == AFTER)
+--------------------------------------------------------------------------------
+- database/wildsound.db SHA-256 Before: d07f6028a22e2f48e3bb984324865d8059f39161832bbe614823fbf7f9b9d07c
+- database/wildsound.db SHA-256 After:  d07f6028a22e2f48e3bb984324865d8059f39161832bbe614823fbf7f9b9d07c
+- demo_dataset/metadata.csv SHA-256 Before: b05fc02db8833ddd699e28ebe1cd6ded4121d229e9641a90daa0e9284ffddeb7
+- demo_dataset/metadata.csv SHA-256 After:  b05fc02db8833ddd699e28ebe1cd6ded4121d229e9641a90daa0e9284ffddeb7
+- Production SQLite Row Counts (Before == After):
+  recordings=247, species=423, predictions=1085, reviews=6, reviewers=3,
+  source_metadata=236, bulk_import_runs=11
+- File Counts (Before == After):
+  data/xeno_canto/audio files=243, demo_dataset/audio files=50, uploads files=487
+
+--------------------------------------------------------------------------------
+6. DISCOVERED LIMITATIONS / WARNINGS & FINAL RECOMMENDATION
+--------------------------------------------------------------------------------
+Limitations / Warnings Observed (0 bugs requiring production code fixes):
+1. [WARNING - BirdNET Cache Lock Path] BirdNET v3.0 worker writes a lockfile under
+   `%APPDATA%\birdnet\acoustic-models\v3.0\.labels_setup.lock`; sandboxed runs
+   without APPDATA write access must mock subprocess.run or run unsandboxed.
+2. [WARNING - Live Presentation State] Production DB has 0 uploaded recordings with
+   assigned `ground_truth_species_id`, so Dataset Analytics evaluation metrics remain
+   in empty state unless an instructor-validated ground-truth recording is added.
+
+Final Recommendation:
+READY FOR ASIP B11 PRESENTATION. The isolated end-to-end suite (16/16 passing),
+production database immutability proofs, offline Chart.js support, genuine BirdNET
+v3.0 integration, scientific separation, and 50-recording/28-species prototype demo
+are verified cleanly. Run `.\.venv\Scripts\python.exe app.py` and hard-refresh
+`http://127.0.0.1:5000` (`Ctrl + Shift + R`) before demonstrating.
+================================================================================

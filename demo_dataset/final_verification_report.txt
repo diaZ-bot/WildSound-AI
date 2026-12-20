@@ -1,0 +1,115 @@
+================================================================================
+WILDSOUND AI — COMPLETE READ-ONLY END-TO-END VERIFICATION REPORT
+================================================================================
+Generated (UTC): 2026-12-16T10:53:00Z
+Project:         C:\Users\ZAID\Downloads\gamedev\asip\wildsound_ai
+Mode:            Strictly READ-ONLY (SQLite opened read-only; no POST/DELETE on live DB;
+                 no audio, metadata, or BirdNET settings altered)
+Summary:         20 checks total -> 17 PASS, 3 WARNING, 0 FAIL
+
+--------------------------------------------------------------------------------
+1. DEMO DATASET
+--------------------------------------------------------------------------------
+[PASS] Audio file count == 50
+       Evidence: 50 audio files found under demo_dataset/audio (28 MP3, 22 WAV)
+[PASS] Metadata row count == 50
+       Evidence: 50 metadata rows found in demo_dataset/metadata.csv
+[PASS] All 28 source species represented
+       Evidence: 28/28 distinct scientific species covered (balanced 1..3 per species)
+[PASS] All audio files readable
+       Evidence: missing=0, unreadable=0 via PyAV audio decoding across all 50 clips
+[PASS] No duplicate recording IDs
+       Evidence: unique=50, total=50
+
+--------------------------------------------------------------------------------
+2. BIRDNET
+--------------------------------------------------------------------------------
+[PASS] Every demo recording exists in DB with genuine BirdNET predictions
+       Evidence: missing_in_db=0, missing_birdnet=0, total_real_predictions=217,
+                 model=[('BirdNET-Analyzer', '3.0 (PyTorch)')]
+[PASS] is_demo_prediction == 0 for all predictions on 50 recordings
+       Evidence: mixed_demo_predictions=0 (217/217 rows are genuine BirdNET outputs)
+[PASS] Prediction ranks sequential and confidences in [0.0, 1.0]
+       Evidence: invalid_ranks=0, invalid_conf=0, ranks_present=[1, 2, 3, 4, 5]
+
+--------------------------------------------------------------------------------
+3. AUDIO ANALYSIS
+--------------------------------------------------------------------------------
+[PASS] Waveform, spectrogram & mean spectrum APIs (all 50)
+       Evidence: 50/50 GET /api/recordings/<id>/analysis returned HTTP 200 with
+                 waveform, spectrogram matrix, and mean frequency spectrum arrays
+[PASS] Audio playback HTTP file serving (/uploads/<filename>, all 50)
+       Evidence: 50/50 GET /uploads/<filename> returned HTTP 200 with non-empty audio
+[PASS] Analysis pages load without errors (/analysis/<id>, all 50)
+       Evidence: 50/50 GET /analysis/<id> returned HTTP 200 with #waveform-canvas
+
+--------------------------------------------------------------------------------
+4. HUMAN VALIDATION (READ-ONLY)
+--------------------------------------------------------------------------------
+[PASS] Approve, Correct Species, Mark Uncertain, Reject, Expert Review UI verified
+       Evidence: GET /validation/12 returned HTTP 200 containing all 5 action
+                 buttons (no live reviews modified); isolated pytest validation passes
+[PASS] Source attribution & independent ground truth remain separate
+       Evidence: Separate Xeno-canto Source Attribution panel and Independent
+                 Ground-Truth selector (#gt-species-select) verified
+
+--------------------------------------------------------------------------------
+5. ANALYTICS AND EXPORT
+--------------------------------------------------------------------------------
+[PASS] Ground-truth evaluation gate integrity
+       Evidence: has_ground_truth=False, sample_count=0 (no invented metrics)
+[WARNING] Demo vs full-dataset separation in Analytics & /api/dashboard
+       Evidence: /api/analytics returns total_recordings=247 (239 uploaded + 8 demo)
+                 and confidence_distribution sums to 247 (239 real BirdNET + 8 demo
+                 rank-1 predictions), and validated_recordings=3 are all seeded demo
+                 samples. Dashboard separates demo client-side via /api/recordings,
+                 but Dataset Analytics & raw /api/analytics + /api/dashboard mix them.
+[PASS] CSV export endpoints and headers
+       Evidence: 4/4 HTTP 200 -> dataset.csv (247 rows), validated.csv (3 rows),
+                 metadata.csv (247 rows), reviews.csv (6 rows)
+[WARNING] CSV export demo vs uploaded record distinction
+       Evidence: /api/export/dataset.csv exposes is_demo_prediction and
+                 /api/export/metadata.csv exposes is_demo_sample, whereas
+                 /api/export/validated.csv exports 3 seeded demo rows (WS-DEMO-001..003)
+                 without an is_demo / is_demo_sample column.
+
+--------------------------------------------------------------------------------
+6. APPLICATION
+--------------------------------------------------------------------------------
+[PASS] All 8 pages, core GET APIs, static assets, and pytest
+       Evidence: 17/17 endpoints HTTP 200; pytest tests/test_app.py: 9/9 passed (3.60s)
+[WARNING] JS syntax & headless Edge rendering across all 8 routes (offline CDN note)
+       Evidence: node --check passed on app.js & charts.js; 14/14 inline scripts
+                 syntax-valid; headless Edge rendered all 8 routes cleanly (exit 0).
+                 External Chart.js 4.4.4 CDN (cdn.jsdelivr.net) fails when offline.
+
+--------------------------------------------------------------------------------
+7. DATA SAFETY
+--------------------------------------------------------------------------------
+[PASS] SQLite tables & metadata CSVs strictly unmodified
+       Evidence: DB snapshot identical before & after:
+                 recordings=247, predictions=1085, species=423, reviews=6,
+                 reviewers=3, source_metadata=236, bulk_import_runs=11
+                 demo_dataset/metadata.csv SHA-256 unchanged:
+                   b05fc02db8833ddd699e28ebe1cd6ded4121d229e9641a90daa0e9284ffddeb7
+                 data/xeno_canto/audio/metadata.csv SHA-256 unchanged:
+                   28878f3fd43005c7ba5b7fc8b680c1d9450acb5a0ab0344d04d5beb961df7293
+
+--------------------------------------------------------------------------------
+ISSUES TO FIX BEFORE THE ASIP PRESENTATION
+--------------------------------------------------------------------------------
+1. [MEDIUM] Separate demo vs uploaded statistics in Dataset Analytics
+   - /api/analytics (used by analytics.html) mixes 8 illustrative demo records
+     with 239 uploaded records (confidence histogram = 247 instead of 239 real
+     BirdNET predictions; validated = 3 demo records). Add origin filtering /
+     exclude is_demo_prediction=1 from confidence_distribution.
+2. [MEDIUM] Tag demo rows in /api/export/validated.csv
+   - Currently all 3 rows in validated.csv are WS-DEMO-001..003 with no is_demo
+     column, which can mislead reviewers opening the CSV.
+3. [LOW] Vendor Chart.js locally in static/js/
+   - base.html loads Chart.js 4.4.4 from cdn.jsdelivr.net; if presentation Wi-Fi
+     is offline/restricted, Dashboard and Analytics charts will stay blank.
+4. [LOW] Review / validate a few real uploaded recordings if showcasing Validation
+   - Currently 238/239 uploaded recordings are pending and ground_truth_recordings=0;
+     validating a small sample (if desired) demonstrates live Precision/Recall/F1.
+================================================================================

@@ -1,0 +1,410 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="stack-lg">
+    <section class="workspace-header">
+        <div>
+            <div class="workspace-eyebrow">Bioacoustic Dataset Analytics &middot; Scope Isolation</div>
+            <h2 class="workspace-title">Dataset Analytics</h2>
+            <p class="workspace-desc">
+                {% if analytics.is_demo_scope %}
+                    Viewing seeded illustrative demo records (<code>is_demo = 1</code>). Confidence statistics and evaluation metrics are excluded in this view.
+                {% else %}
+                    Viewing real uploaded recordings (<code>is_demo = 0</code>) and genuine BirdNET outputs (<code>is_demo_prediction = 0</code>). Illustrative demo records are excluded.
+                {% endif %}
+            </p>
+        </div>
+        <div class="theme-switcher" role="navigation" aria-label="Analytics Dataset Scope">
+            <a class="theme-btn {{ 'active' if not analytics.is_demo_scope else '' }}" href="{{ url_for('analytics_page', scope='uploaded') }}" data-analytics-scope="uploaded" style="text-decoration: none;">
+                Uploaded Records ({{ analytics.archive_totals.uploaded_recordings }})
+            </a>
+            <a class="theme-btn {{ 'active' if analytics.is_demo_scope else '' }}" href="{{ url_for('analytics_page', scope='demo') }}" data-analytics-scope="demo" style="text-decoration: none;">
+                Demo Records ({{ analytics.archive_totals.demo_recordings }})
+            </a>
+        </div>
+    </section>
+
+    {% if analytics.is_demo_scope %}
+    <div class="notice-banner" style="background: var(--status-pending-bg); border-color: rgba(234, 179, 8, 0.35);">
+        <div>
+            <strong>Illustrative Demo Scope (Non-Scientific Walkthrough Data):</strong>
+            Showing <strong>{{ analytics.total_recordings }}</strong> seeded demonstration sample(s) (<code>is_demo = 1</code>). Demo species tags and placeholder confidence values are illustrative only and are <strong>excluded</strong> from BirdNET confidence distributions and scientific model evaluation metrics.
+        </div>
+    </div>
+    {% else %}
+    <div class="notice-banner">
+        <div>
+            <strong>Scientific Integrity Standard (Uploaded Records Scope):</strong>
+            Metrics cover <strong>{{ analytics.total_recordings }}</strong> real uploaded recording(s) (<strong>{{ analytics.archive_totals.demo_recordings }}</strong> illustrative demo sample(s) excluded). Evaluation metrics below require independently assigned ground-truth labels paired with genuine BirdNET predictions (<code>is_demo_prediction = 0</code>) and never treat contributor-provided Xeno-canto attribution as verified ground truth.
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Overview KPIs -->
+    <section class="grid-4">
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <span class="kpi-label">{{ 'Illustrative Demo Set' if analytics.is_demo_scope else 'Uploaded Archive' }}</span>
+                <span class="kpi-icon" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/></svg>
+                </span>
+            </div>
+            <div class="kpi-value">{{ analytics.total_recordings }}</div>
+            <div class="kpi-foot">{{ analytics.unique_species }} unique species labels ({{ 'illustrative' if analytics.is_demo_scope else 'uploaded' }})</div>
+        </div>
+
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <span class="kpi-label">Validated vs Pending</span>
+                <span class="kpi-icon" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+                </span>
+            </div>
+            <div class="kpi-value">{{ analytics.validated_recordings }} / {{ analytics.pending_recordings }}</div>
+            <div class="kpi-foot">{{ analytics.validation_progress_pct }}% validated</div>
+        </div>
+
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <span class="kpi-label">Review Coverage</span>
+                <span class="kpi-icon" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>
+                </span>
+            </div>
+            <div class="kpi-value">{{ analytics.review_progress_pct }}%</div>
+            <div class="kpi-foot">{{ analytics.reviewed_recordings }} recordings reviewed</div>
+        </div>
+
+        <div class="kpi-card">
+            <div class="kpi-top">
+                <span class="kpi-label">Ground-Truth Set</span>
+                <span class="kpi-icon" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9 12l2 2 4-4"/></svg>
+                </span>
+            </div>
+            <div class="kpi-value">{{ 0 if analytics.is_demo_scope else analytics.ground_truth_recordings }}</div>
+            <div class="kpi-foot">{{ 'Excluded in demo view' if analytics.is_demo_scope else 'Independent labels for model evaluation' }}</div>
+        </div>
+    </section>
+
+    <!-- Charts Row 1 -->
+    <section class="grid-2">
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <h2 class="card-title">Species Distribution</h2>
+                    <p class="card-subtitle">Top {{ [analytics.species_distribution|length, 15]|min }} of {{ analytics.species_distribution|length }} species across validated and predicted labels</p>
+                </div>
+            </div>
+            {% if analytics.species_distribution %}
+                <div class="chart-box chart-box-tall"><canvas id="analytics-species-chart"></canvas></div>
+            {% else %}
+                <div class="empty-state">No species data available.</div>
+            {% endif %}
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <h2 class="card-title">Recording Timeline</h2>
+                    <p class="card-subtitle">Number of acoustic recordings captured by date</p>
+                </div>
+            </div>
+            {% if analytics.recording_activity %}
+                <div class="chart-box"><canvas id="analytics-timeline-chart"></canvas></div>
+            {% else %}
+                <div class="empty-state">No timeline data available.</div>
+            {% endif %}
+        </div>
+    </section>
+
+    <!-- Charts Row 2 -->
+    <section class="grid-2">
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <h2 class="card-title">Validation Progress</h2>
+                    <p class="card-subtitle">Current review status distribution across all recordings</p>
+                </div>
+            </div>
+            <div class="chart-box"><canvas id="analytics-status-chart"></canvas></div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <h2 class="card-title">BirdNET Confidence Distribution</h2>
+                    <p class="card-subtitle">Top-1 confidence score histogram for genuine model predictions (<code>is_demo_prediction = 0</code>)</p>
+                </div>
+                {% if analytics.is_demo_scope %}
+                    <span class="badge badge-demo">Excluded in Demo View</span>
+                {% else %}
+                    <span class="badge badge-approved">{{ analytics.confidence_total_predictions }} Real Predictions</span>
+                {% endif %}
+            </div>
+            {% if analytics.confidence_distribution and analytics.confidence_total_predictions > 0 %}
+                <div class="chart-box"><canvas id="analytics-conf-chart"></canvas></div>
+            {% else %}
+                <div class="empty-state">
+                    <h4>{{ 'Demo Predictions Excluded' if analytics.is_demo_scope else 'No Genuine BirdNET Predictions Yet' }}</h4>
+                    <p>
+                        {% if analytics.is_demo_scope %}
+                            Illustrative demo records use synthetic confidence placeholders (<code>is_demo_prediction = 1</code>) and are excluded from model confidence distributions. Switch to <strong>Uploaded Records</strong> to inspect real BirdNET scores.
+                        {% else %}
+                            Upload or import audio recordings analyzed via BirdNET v3.0 to populate genuine prediction confidence bins.
+                        {% endif %}
+                    </p>
+                </div>
+            {% endif %}
+        </div>
+    </section>
+
+    <!-- Dataset Composition + Species Frequency Table -->
+    <section class="grid-2">
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <h2 class="card-title">Full Archive Provenance Split</h2>
+                    <p class="card-subtitle">Uploaded recordings ({{ analytics.archive_totals.uploaded_recordings }}) vs. illustrative demo samples ({{ analytics.archive_totals.demo_recordings }}) in SQLite</p>
+                </div>
+            </div>
+            <div class="chart-box"><canvas id="analytics-composition-chart"></canvas></div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <h2 class="card-title">Species Frequency Table</h2>
+                    <p class="card-subtitle">All {{ analytics.species_distribution|length }} detected species by common name, scientific name, and group</p>
+                </div>
+                {% if analytics.species_distribution %}
+                <input type="search" id="species-freq-filter" placeholder="Filter species..." style="max-width: 190px; padding: 6px 10px; font-size: 12.5px;" aria-label="Filter species frequency table">
+                {% endif %}
+            </div>
+            {% if analytics.species_distribution %}
+            <div class="table-wrap table-scroll">
+                <table class="data-table" id="species-freq-table">
+                    <thead>
+                        <tr>
+                            <th>Species</th>
+                            <th>Group</th>
+                            <th>Count</th>
+                            <th>Share</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for sp in analytics.species_distribution %}
+                        {% set share = ((sp.recording_count / analytics.total_recordings) * 100)|round(1) if analytics.total_recordings else 0 %}
+                        <tr>
+                            <td>
+                                <div style="font-weight: 600;">{{ sp.common_name }}</div>
+                                <div style="font-size: 11px; color: var(--text-muted); font-style: italic;">{{ sp.scientific_name }}</div>
+                            </td>
+                            <td>{{ sp.taxonomic_group }}</td>
+                            <td class="mono" style="font-weight: 600;">{{ sp.recording_count }}</td>
+                            <td>
+                                <div style="display: flex; align-items: center; gap: 8px;">
+                                    <div class="confidence-bar" style="width: 72px;"><span style="width: {{ share }}%;"></span></div>
+                                    <span class="mono" style="font-size: 11.5px;">{{ share }}%</span>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="empty-state">No species frequencies recorded yet.</div>
+            {% endif %}
+        </div>
+    </section>
+
+    <!-- Scientific Evaluation Metrics (Strict Ground-Truth Only) -->
+    <section class="card">
+        <div class="card-header">
+            <div>
+                <h2 class="card-title">Classifier Evaluation Metrics</h2>
+                <p class="card-subtitle">Precision, Recall, F1-score, False Positives, False Negatives, and Confusion Matrix</p>
+            </div>
+            {% if analytics.evaluation.has_ground_truth %}
+                <span class="badge badge-approved">{{ analytics.evaluation.sample_count }} Ground-Truth Sample(s)</span>
+            {% elif analytics.evaluation.excluded_demo_scope %}
+                <span class="badge badge-demo">Excluded in Demo View</span>
+            {% else %}
+                <span class="badge badge-pending">Awaiting Ground Truth</span>
+            {% endif %}
+        </div>
+
+        {% if analytics.evaluation.has_ground_truth %}
+        <div class="stack-lg">
+            <div class="grid-4">
+                <div class="kpi-card">
+                    <div class="kpi-label">Macro Precision</div>
+                    <div class="kpi-value">{{ (analytics.evaluation.macro.precision * 100)|round(1) }}%</div>
+                    <div class="kpi-foot">FP total: {{ analytics.evaluation.macro.total_false_positives }}</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Macro Recall</div>
+                    <div class="kpi-value">{{ (analytics.evaluation.macro.recall * 100)|round(1) }}%</div>
+                    <div class="kpi-foot">FN total: {{ analytics.evaluation.macro.total_false_negatives }}</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Macro F1-Score</div>
+                    <div class="kpi-value">{{ (analytics.evaluation.macro.f1_score * 100)|round(1) }}%</div>
+                    <div class="kpi-foot">Accuracy: {{ (analytics.evaluation.macro.accuracy * 100)|round(1) }}%</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Evaluated Samples</div>
+                    <div class="kpi-value">{{ analytics.evaluation.sample_count }}</div>
+                    <div class="kpi-foot">With paired ground-truth labels</div>
+                </div>
+            </div>
+
+            <div>
+                <h3 style="font-size: 13.5px; margin: 0 0 10px;">Per-Species Breakdown</h3>
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Species</th>
+                                <th>Support</th>
+                                <th>TP</th>
+                                <th>FP</th>
+                                <th>FN</th>
+                                <th>Precision</th>
+                                <th>Recall</th>
+                                <th>F1-Score</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in analytics.evaluation.per_species %}
+                            <tr>
+                                <td style="font-weight: 600;">{{ row.species }}</td>
+                                <td class="mono">{{ row.support }}</td>
+                                <td class="mono">{{ row.tp }}</td>
+                                <td class="mono">{{ row.fp }}</td>
+                                <td class="mono">{{ row.fn }}</td>
+                                <td class="mono">{{ "%.3f"|format(row.precision) }}</td>
+                                <td class="mono">{{ "%.3f"|format(row.recall) }}</td>
+                                <td class="mono">{{ "%.3f"|format(row.f1_score) }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div>
+                <h3 style="font-size: 13.5px; margin: 0 0 10px;">Confusion Matrix (Rows = Ground Truth, Columns = Top-1 Prediction)</h3>
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>True \ Predicted</th>
+                                {% for lbl in analytics.evaluation.labels %}
+                                <th>{{ lbl }}</th>
+                                {% endfor %}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for i in range(analytics.evaluation.labels|length) %}
+                            <tr>
+                                <td style="font-weight: 600;">{{ analytics.evaluation.labels[i] }}</td>
+                                {% for j in range(analytics.evaluation.labels|length) %}
+                                {% set val = analytics.evaluation.confusion_matrix[i][j] %}
+                                <td class="mono" style="{{ 'background: var(--emerald-soft); color: var(--emerald-400); font-weight: 700;' if i == j and val > 0 else ('background: var(--status-rejected-bg); color: var(--status-rejected-fg);' if i != j and val > 0 else '') }}">{{ val }}</td>
+                                {% endfor %}
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <h4>{{ 'Scientific Evaluation Excluded for Illustrative Demo Data' if analytics.evaluation.excluded_demo_scope else 'Evaluation Metrics Unavailable — No Independent Ground-Truth Labels' }}</h4>
+            <p style="max-width: 660px; margin: 6px auto 14px;">{{ analytics.evaluation.message }}</p>
+            <div style="text-align: left; max-width: 560px; margin: 0 auto 16px; background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 14px 18px;">
+                <div style="font-weight: 600; font-size: 12px; color: var(--text-primary); margin-bottom: 6px;">Requirements for scientific evaluation:</div>
+                <ul style="margin: 0; padding-left: 18px; font-size: 12px; color: var(--text-secondary); line-height: 1.7;">
+                    {% for req in analytics.evaluation.requirements %}
+                    <li>{{ req }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% if analytics.evaluation.excluded_demo_scope %}
+                <a class="btn btn-primary btn-sm" href="{{ url_for('analytics_page', scope='uploaded') }}">Switch to Uploaded Records Scope</a>
+            {% else %}
+                <a class="btn btn-primary btn-sm" href="{{ url_for('validation_page') }}">Assign Ground-Truth Labels in Species Validation</a>
+            {% endif %}
+        </div>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const species = {{ analytics.species_distribution | tojson }};
+    const topSpecies = species.slice(0, 15);
+    if (topSpecies.length > 0) {
+        WildSoundCharts.renderBarChart(
+            "analytics-species-chart",
+            topSpecies.map(s => s.common_name),
+            topSpecies.map(s => s.recording_count),
+            "Recordings",
+            true
+        );
+    }
+
+    const spFilter = document.getElementById("species-freq-filter");
+    const spTable = document.getElementById("species-freq-table");
+    if (spFilter && spTable) {
+        spFilter.addEventListener("input", () => {
+            const q = spFilter.value.trim().toLowerCase();
+            spTable.querySelectorAll("tbody tr").forEach((tr) => {
+                tr.style.display = !q || tr.textContent.toLowerCase().includes(q) ? "" : "none";
+            });
+        });
+    }
+
+    const timeline = {{ analytics.recording_activity | tojson }};
+    if (timeline.length > 0) {
+        WildSoundCharts.renderLineChart(
+            "analytics-timeline-chart",
+            timeline.map(a => a.recorded_date),
+            timeline.map(a => a.count),
+            "Recordings"
+        );
+    }
+
+    const sb = {{ analytics.status_breakdown | tojson }};
+    WildSoundCharts.renderDoughnutChart(
+        "analytics-status-chart",
+        ["Approved", "Corrected", "Pending", "Uncertain", "Rejected", "Expert Review"],
+        [sb.approved, sb.corrected, sb.pending, sb.uncertain, sb.rejected, sb.expert_review],
+        ["#465747", "#4C6E81", "#C29B48", "#B87242", "#A24A4A", "#645F7A"]
+    );
+
+    const conf = {{ analytics.confidence_distribution | tojson }};
+    if (conf.length > 0 && document.getElementById("analytics-conf-chart")) {
+        WildSoundCharts.renderBarChart(
+            "analytics-conf-chart",
+            conf.map(c => c.bin),
+            conf.map(c => c.count),
+            "Predictions"
+        );
+    }
+
+    const demoCount = {{ analytics.archive_totals.demo_recordings }};
+    const userCount = {{ analytics.archive_totals.uploaded_recordings }};
+    WildSoundCharts.renderDoughnutChart(
+        "analytics-composition-chart",
+        ["Illustrative Demo Samples", "Uploaded Recordings"],
+        [demoCount, userCount],
+        ["#C29B48", "#465747"]
+    );
+});
+</script>
+{% endblock %}

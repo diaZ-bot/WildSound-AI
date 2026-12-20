@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="stack-lg">
+    <section class="workspace-header">
+        <div>
+            <div class="workspace-eyebrow">Data Portability &amp; Audit Exports</div>
+            <h2 class="workspace-title">Export Centre</h2>
+            <p class="workspace-desc">
+                Download UTF-8 CSV snapshots directly from SQLite with species labels, original BirdNET predictions, human corrections, reviewer notes, and field telemetry.
+            </p>
+        </div>
+        <span class="badge badge-approved">{{ summary.total_recordings }} Recordings Indexed</span>
+    </section>
+
+    <section class="grid-2">
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <h2 class="card-title">Complete Dataset Export</h2>
+                    <p class="card-subtitle">All {{ summary.total_recordings }} recordings with species, prediction confidence, corrected labels, reviewer, location, and date.</p>
+                </div>
+                <span class="badge badge-approved">CSV &middot; UTF-8</span>
+            </div>
+            <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px;">
+                <span class="schema-pill">recording_id</span>
+                <span class="schema-pill">species_name</span>
+                <span class="schema-pill">original_prediction</span>
+                <span class="schema-pill">corrected_label</span>
+                <span class="schema-pill">validation_status</span>
+                <span class="schema-pill">reviewer</span>
+                <span class="schema-pill">location</span>
+            </div>
+            <a class="btn btn-primary" href="{{ url_for('export_full_dataset') }}">Download Complete Dataset CSV</a>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <h2 class="card-title">Validated Labels Export</h2>
+                    <p class="card-subtitle">Filtered export of {{ summary.validated_recordings }} human-approved or corrected recordings ready for ecological reporting or model training.</p>
+                </div>
+                <span class="badge badge-approved">CSV &middot; Verified</span>
+            </div>
+            <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px;">
+                <span class="schema-pill">recording_code</span>
+                <span class="schema-pill">species_name</span>
+                <span class="schema-pill">scientific_name</span>
+                <span class="schema-pill">original_prediction</span>
+                <span class="schema-pill">corrected_label</span>
+                <span class="schema-pill">reviewer_notes</span>
+                <span class="schema-pill">record_origin</span>
+            </div>
+            <a class="btn btn-primary" href="{{ url_for('export_validated_dataset') }}">Download Validated Labels CSV</a>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <h2 class="card-title">Recording Metadata Export</h2>
+                    <p class="card-subtitle">Technical acoustic and field metadata: sample rate, channels, duration, coordinates, habitat, device, and upload timestamp.</p>
+                </div>
+                <span class="badge badge-demo">CSV &middot; Metadata</span>
+            </div>
+            <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px;">
+                <span class="schema-pill">sample_rate_hz</span>
+                <span class="schema-pill">duration_seconds</span>
+                <span class="schema-pill">latitude</span>
+                <span class="schema-pill">longitude</span>
+                <span class="schema-pill">habitat</span>
+                <span class="schema-pill">device_info</span>
+            </div>
+            <a class="btn btn-secondary" href="{{ url_for('export_metadata') }}">Download Recording Metadata CSV</a>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <h2 class="card-title">Human Review History Export</h2>
+                    <p class="card-subtitle">Full chronological audit log of every approval, correction, rejection, uncertainty flag, and expert escalation.</p>
+                </div>
+                <span class="badge badge-demo">CSV &middot; Audit Log</span>
+            </div>
+            <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px;">
+                <span class="schema-pill">review_id</span>
+                <span class="schema-pill">reviewer</span>
+                <span class="schema-pill">action</span>
+                <span class="schema-pill">original_prediction</span>
+                <span class="schema-pill">corrected_label</span>
+                <span class="schema-pill">reviewed_at</span>
+            </div>
+            <a class="btn btn-secondary" href="{{ url_for('export_reviews') }}">Download Review History CSV</a>
+        </div>
+    </section>
+
+    <!-- Recent Review Audit Preview -->
+    <section class="card">
+        <div class="card-header">
+            <div>
+                <h2 class="card-title">Recent Review History Preview</h2>
+                <p class="card-subtitle">Most recent validation actions stored in SQLite (<code>reviews</code> table)</p>
+            </div>
+            <a class="btn btn-soft btn-sm" href="{{ url_for('export_reviews') }}">Export All Reviews</a>
+        </div>
+        {% if recent_reviews %}
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Recording ID</th>
+                        <th>Location &amp; Date</th>
+                        <th>Reviewer</th>
+                        <th>Original Prediction</th>
+                        <th>Human Label</th>
+                        <th>Status</th>
+                        <th>Reviewed At</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for rv in recent_reviews %}
+                    <tr>
+                        <td class="mono" style="font-weight: 600;">{{ rv.recording_code }}</td>
+                        <td>{{ rv.location }} <span class="mono" style="color: var(--text-muted);">({{ rv.recorded_date }})</span></td>
+                        <td style="font-weight: 600;">{{ rv.reviewer_name }}</td>
+                        <td>{{ rv.original_species_name or 'N/A' }}</td>
+                        <td>{{ rv.corrected_species_name or '—' }}</td>
+                        <td><span class="badge badge-{{ rv.validation_status }}">{{ rv.validation_status.replace('_', ' ')|title }}</span></td>
+                        <td class="mono" style="font-size: 11.5px;">{{ rv.reviewed_at }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <h4>No review history yet</h4>
+            <p>Validate recordings in Species Validation to populate the audit export.</p>
+        </div>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

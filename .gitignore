@@ -1,0 +1,24 @@
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.env
+.env.*
+
+# Original audio archive
+data/xeno_canto/audio/
+
+# Demo audio files
+demo_dataset/audio/
+
+# Backups
+backups/
+
+# Generated files
+uploads/
+*.log
+
+# IDE
+.vscode/
+.idea/

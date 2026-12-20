@@ -1,0 +1,34 @@
+{
+  "run_id": 11,
+  "mode": "import",
+  "status": "completed",
+  "backup_path": "C:\\Users\\ZAID\\Downloads\\gamedev\\asip\\wildsound_ai\\database\\backups\\wildsound_before_bulk_20261216_011844.db",
+  "audio_dir": "staging_wav_xc149604",
+  "metadata_csv": "data\\xeno_canto\\audio\\metadata.csv",
+  "total_audio_files": 1,
+  "metadata_records_found": 240,
+  "matched_count": 1,
+  "attempted_count": 1,
+  "imported_count": 1,
+  "birdnet_completed_count": 1,
+  "failed_count": 0,
+  "skipped_duplicates_count": 0,
+  "missing_metadata_count": 0,
+  "invalid_files_count": 0,
+  "failed_recordings": [],
+  "skipped_duplicates": [],
+  "missing_metadata": [],
+  "invalid_files": [],
+  "imported_recordings": [
+    {
+      "recording_id": 247,
+      "recording_code": "XC-149604",
+      "xc_id": "149604",
+      "filename": "XC149604-Delicate-Prinia.wav",
+      "source_species": "Delicate Prinia",
+      "birdnet_top_species": "Delicate Prinia",
+      "birdnet_confidence": 0.9278,
+      "csv_path": "C:\\Users\\ZAID\\Downloads\\gamedev\\asip\\wildsound_ai\\uploads\\birdnet_outputs\\XC-149604_xc_149604_XC149604-Delicate-Prinia_birdnet.csv"
+    }
+  ]
+}
