@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 import sqlite3
 from typing import Any
 
@@ -287,6 +289,74 @@ def compute_evaluation_metrics(conn: sqlite3.Connection) -> dict[str, Any]:
     }
 
 
+def get_geographic_summary(conn: sqlite3.Connection, scope: str = "uploaded") -> dict[str, Any]:
+    """Summarize geographic recording locations, countries, and geo-tagged coordinates for active scope."""
+    active_scope = _normalize_scope(scope, default="uploaded")
+    where_rec = (
+        "r.is_demo = 0"
+        if active_scope == "uploaded"
+        else ("r.is_demo = 1" if active_scope == "demo" else "1 = 1")
+    )
+
+    country_rows = conn.execute(
+        f"""
+        SELECT
+            COALESCE(NULLIF(TRIM(sm.country), ''), NULLIF(TRIM(r.location), ''), 'Unspecified') AS region,
+            COUNT(*) AS count
+        FROM recordings r
+        LEFT JOIN source_metadata sm ON sm.recording_id = r.id
+        WHERE {where_rec}
+        GROUP BY region
+        ORDER BY count DESC, region ASC
+        LIMIT 12
+        """
+    ).fetchall()
+
+    coord_row = conn.execute(
+        f"""
+        SELECT
+            COUNT(*) AS total,
+            SUM(CASE WHEN r.latitude IS NOT NULL AND r.longitude IS NOT NULL THEN 1 ELSE 0 END) AS geotagged
+        FROM recordings r
+        WHERE {where_rec}
+        """
+    ).fetchone()
+
+    return {
+        "regions": [{"region": str(r["region"]), "count": int(r["count"])} for r in country_rows],
+        "geotagged_recordings": int(coord_row["geotagged"] or 0),
+        "total_recordings": int(coord_row["total"] or 0),
+    }
+
+
+def get_benchmark_summary() -> dict[str, Any] | None:
+    """Load read-only 50-recording prototype benchmark report if available on disk."""
+    summary_path = Path(__file__).resolve().parent.parent / "demo_dataset" / "evaluation_summary.json"
+    if not summary_path.is_file():
+        return None
+    try:
+        with summary_path.open("r", encoding="utf-8") as fh:
+            data = json.load(fh)
+        overall = data.get("overall_metrics") or {}
+        ds = data.get("dataset_verification") or {}
+        return {
+            "available": True,
+            "generated_at_utc": data.get("generated_at_utc"),
+            "methodology_note": data.get("methodology_note"),
+            "recordings_evaluated": int(ds.get("recordings_evaluated") or 0),
+            "unique_species_evaluated": int(ds.get("unique_species_evaluated") or 0),
+            "top1_pct": float((overall.get("top1_agreement") or {}).get("pct") or 0.0),
+            "top1_count": int((overall.get("top1_agreement") or {}).get("count") or 0),
+            "top3_pct": float((overall.get("top3_agreement") or {}).get("pct") or 0.0),
+            "top5_pct": float((overall.get("top5_agreement") or {}).get("pct") or 0.0),
+            "top5_count": int((overall.get("top5_agreement") or {}).get("count") or 0),
+            "avg_confidence": float((overall.get("top1_confidence") or {}).get("average") or 0.0),
+            "median_confidence": float((overall.get("top1_confidence") or {}).get("median") or 0.0),
+        }
+    except Exception:
+        return None
+
+
 def get_full_analytics(conn: sqlite3.Connection, scope: str = "uploaded") -> dict[str, Any]:
     """Combine scoped analytics summary, genuine confidence distribution, and strict ground-truth evaluation."""
     active_scope = "demo" if (scope or "").strip().lower() == "demo" else "uploaded"
@@ -295,6 +365,8 @@ def get_full_analytics(conn: sqlite3.Connection, scope: str = "uploaded") -> dic
     summary["confidence_distribution"] = conf_bins
     summary["confidence_total_predictions"] = sum(b["count"] for b in conf_bins)
     summary["is_demo_scope"] = active_scope == "demo"
+    summary["geographic_summary"] = get_geographic_summary(conn, scope=active_scope)
+    summary["benchmark_summary"] = get_benchmark_summary()
 
     if active_scope == "demo":
         summary["evaluation"] = {

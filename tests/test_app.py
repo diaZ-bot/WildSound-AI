@@ -877,3 +877,88 @@ def test_standardized_csv_exports_and_scoped_dashboard_api(tmp_path: Path, monke
         assert dash_dm["confidence_distribution"] == []
 
 
+def test_prototype_enhancements_offline_exports_filters_and_studio(tmp_path: Path):
+    import json as _json
+
+    db_path = tmp_path / "proto_enhancements.db"
+    app = create_app(
+        {
+            "TESTING": True,
+            "DATABASE_PATH": db_path,
+            "UPLOAD_FOLDER": tmp_path / "uploads",
+            "CLASSIFIER_BACKEND": "demo",
+        }
+    )
+
+    with app.test_client() as client:
+        # 1. Offline favicon served with 200 SVG
+        fav = client.get("/favicon.ico")
+        assert fav.status_code == 200
+        assert "svg" in fav.content_type
+
+        # 2. Upload real clip with lat/lon coordinates so GeoJSON + Raven + origin filters work
+        up = client.post(
+            "/api/recordings/upload",
+            data={
+                "audio_file": (io.BytesIO(_make_wav_bytes(1650.0, 1.2)), "live_field.wav"),
+                "title": "Live Geo Field Clip",
+                "location": "Keoladeo Wetland Station",
+                "recorded_date": "2026-12-20",
+                "latitude": "27.1593",
+                "longitude": "77.5226",
+            },
+            content_type="multipart/form-data",
+        )
+        assert up.status_code == 201
+        rec_id = up.get_json()["recording"]["id"]
+
+        # 3. Origin filter in API and Recordings HTML
+        all_recs = client.get("/api/recordings").get_json()["recordings"]
+        up_recs = client.get("/api/recordings?origin=uploaded").get_json()["recordings"]
+        dm_recs = client.get("/api/recordings?origin=demo").get_json()["recordings"]
+        assert len(up_recs) == 1 and all(r["is_demo"] == 0 for r in up_recs)
+        assert len(dm_recs) == 8 and all(r["is_demo"] == 1 for r in dm_recs)
+        assert len(all_recs) == 9
+
+        rec_html = client.get("/recordings?origin=uploaded").data.decode("utf-8")
+        assert "mic-record-btn" in rec_html
+        assert "Live Geo Field Clip" in rec_html
+        assert "WS-DEMO-001" not in rec_html
+
+        # 4. GeoJSON spatial export
+        geo_resp = client.get("/api/export/locations.geojson")
+        assert geo_resp.status_code == 200
+        geojson = _json.loads(geo_resp.data.decode("utf-8"))
+        assert geojson["type"] == "FeatureCollection"
+        props = [f["properties"] for f in geojson["features"]]
+        live_feat = next(f for f in geojson["features"] if f["properties"]["recording_id"] == rec_id)
+        assert live_feat["geometry"]["coordinates"] == [77.5226, 27.1593]
+        assert live_feat["properties"]["record_origin"] == "uploaded"
+        assert all(p["record_origin"] in ("uploaded", "demo") for p in props)
+
+        # 5. Raven Pro selection table export
+        raven_resp = client.get(f"/api/recordings/{rec_id}/raven.txt")
+        assert raven_resp.status_code == 200
+        raven_lines = raven_resp.data.decode("utf-8").splitlines()
+        assert raven_lines[0].startswith("Selection\tView\tChannel\tBegin Time (s)\tEnd Time (s)")
+        assert len(raven_lines) >= 2
+        assert "\tuploaded" in raven_lines[1]
+        assert client.get("/api/recordings/999999/raven.txt").status_code == 404
+
+        # 6. Analytics geographic summary & benchmark card isolation
+        ana = client.get("/api/analytics?scope=uploaded").get_json()
+        assert ana["geographic_summary"]["geotagged_recordings"] == 1
+        assert ana["geographic_summary"]["regions"][0]["region"] == "Keoladeo Wetland Station"
+
+        # 7. Analysis bandpass/loop controls & Validation triage shortcuts
+        ana_html = client.get(f"/analysis/{rec_id}").data.decode("utf-8")
+        assert "data-audio-filter" in ana_html
+        assert "data-audio-loop" in ana_html
+        assert f"/api/recordings/{rec_id}/raven.txt" in ana_html
+
+        val_html = client.get(f"/validation/{rec_id}").data.decode("utf-8")
+        assert "val-autoadvance-toggle" in val_html
+        assert "Keyboard shortcuts" in val_html
+
+
+

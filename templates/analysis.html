@@ -50,6 +50,7 @@
                     </p>
                 </div>
                 <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                    <a class="btn btn-secondary btn-sm" href="{{ url_for('export_recording_raven_table', recording_id=selected.id) }}" title="Download Raven Pro tab-delimited selection table">Raven .txt</a>
                     <button type="button" class="btn btn-secondary btn-sm" id="reclassify-btn" data-rec-id="{{ selected.id }}">
                         {{ 'Run BirdNET Analysis' if classifier_backend == 'birdnet' else 'Re-run Demo Classifier' }}
                     </button>
@@ -70,6 +71,12 @@
                     <option value="1.25">1.25x</option>
                     <option value="1.5">1.5x</option>
                 </select>
+                <select class="select" data-audio-filter aria-label="Acoustic bandpass filter" title="Web Audio frequency filter" style="width: auto; padding: 5px 8px; font-size: 12px;">
+                    <option value="all" selected>Full Spectrum</option>
+                    <option value="avian">Avian Band (1–8 kHz)</option>
+                    <option value="wind_cut">Wind Cut (&gt;600 Hz)</option>
+                </select>
+                <button type="button" class="btn btn-secondary btn-sm" data-audio-loop aria-pressed="false" title="Loop selected BirdNET detection window">Loop: Off</button>
                 <button type="button" class="btn btn-secondary btn-sm" data-audio-mute>Audio</button>
                 <span class="badge badge-approved mono" data-audio-segment-badge style="display: none;"></span>
                 <span class="mono" style="font-size: 12px; min-width: 112px; text-align: right;" data-audio-time>00:00.0 / 00:00.0</span>

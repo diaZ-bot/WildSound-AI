@@ -49,8 +49,11 @@
     <!-- Right Scientific Review Workbench -->
     <section class="stack-lg">
         {% if selected %}
-        {% set ns = namespace(prev_id=None, next_id=None, found=False) %}
+        {% set ns = namespace(prev_id=None, next_id=None, next_pending_id=None, found=False) %}
         {% for item in recordings %}
+            {% if item.validation_status == 'pending' and item.id != selected.id and ns.next_pending_id is none and (ns.found or loop.index0 == 0) %}
+                {% set ns.next_pending_id = item.id %}
+            {% endif %}
             {% if ns.found and ns.next_id is none %}
                 {% set ns.next_id = item.id %}
             {% endif %}
@@ -60,6 +63,13 @@
                 {% set ns.prev_id = item.id %}
             {% endif %}
         {% endfor %}
+        {% if ns.next_pending_id is none %}
+            {% for item in recordings %}
+                {% if item.validation_status == 'pending' and item.id != selected.id and ns.next_pending_id is none %}
+                    {% set ns.next_pending_id = item.id %}
+                {% endif %}
+            {% endfor %}
+        {% endif %}
 
         <div class="card">
             <div class="card-header">
@@ -73,12 +83,15 @@
                         {{ selected.location }} &middot; {{ selected.recorded_date }} &middot; {{ "%.2f"|format(selected.duration_seconds) }}s
                     </p>
                 </div>
-                <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
                     {% if ns.prev_id %}
                     <a class="btn btn-secondary btn-sm" href="{{ url_for('validation_page', recording_id=ns.prev_id, status=filters.status, search=filters.search) }}">&larr; Prev</a>
                     {% endif %}
                     {% if ns.next_id %}
                     <a class="btn btn-secondary btn-sm" href="{{ url_for('validation_page', recording_id=ns.next_id, status=filters.status, search=filters.search) }}">Next &rarr;</a>
+                    {% endif %}
+                    {% if ns.next_pending_id %}
+                    <a class="btn btn-soft btn-sm" id="next-pending-link" href="{{ url_for('validation_page', recording_id=ns.next_pending_id, status=filters.status, search=filters.search) }}" title="Jump to next pending clip">Next Pending &rarr;</a>
                     {% endif %}
                     <a class="btn btn-soft btn-sm" href="{{ url_for('analysis_page', recording_id=selected.id) }}">Spectrogram</a>
                 </div>
@@ -242,12 +255,19 @@
                     </div>
                 </div>
 
-                <div style="display: flex; flex-wrap: wrap; gap: 10px; padding-top: 6px;">
-                    <button type="button" class="btn btn-primary" data-val-action="approve">Approve</button>
+                <div style="display: flex; flex-wrap: wrap; gap: 10px; padding-top: 6px; align-items: center;">
+                    <button type="button" class="btn btn-primary" data-val-action="approve" title="Shortcut: A">Approve</button>
                     <button type="button" class="btn btn-soft" data-val-action="correct">Correct Species</button>
-                    <button type="button" class="btn btn-warn" data-val-action="uncertain">Mark Uncertain</button>
-                    <button type="button" class="btn btn-danger" data-val-action="reject">Reject</button>
+                    <button type="button" class="btn btn-warn" data-val-action="uncertain" title="Shortcut: U">Mark Uncertain</button>
+                    <button type="button" class="btn btn-danger" data-val-action="reject" title="Shortcut: R">Reject</button>
                     <button type="button" class="btn btn-secondary" data-val-action="expert_review">Send for Expert Review</button>
+                    <label style="margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary); cursor: pointer;">
+                        <input type="checkbox" id="val-autoadvance-toggle">
+                        Auto-advance to next pending
+                    </label>
+                </div>
+                <div style="font-size: 11px; color: var(--text-muted);">
+                    Keyboard shortcuts (outside text inputs): <kbd>Space</kbd> Play/Pause &middot; <kbd>A</kbd> Approve &middot; <kbd>U</kbd> Uncertain &middot; <kbd>R</kbd> Reject
                 </div>
             </form>
         </div>
@@ -412,6 +432,18 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     });
 
+    const AUTOADV_KEY = "wildsound_val_autoadvance";
+    const autoAdvToggle = document.getElementById("val-autoadvance-toggle");
+    const nextPendingLink = document.getElementById("next-pending-link");
+    if (autoAdvToggle) {
+        try {
+            autoAdvToggle.checked = localStorage.getItem(AUTOADV_KEY) === "1";
+        } catch {}
+        autoAdvToggle.addEventListener("change", () => {
+            try { localStorage.setItem(AUTOADV_KEY, autoAdvToggle.checked ? "1" : "0"); } catch {}
+        });
+    }
+
     document.querySelectorAll("[data-val-action]").forEach((btn) => {
         btn.addEventListener("click", async () => {
             const action = btn.dataset.valAction;
@@ -452,12 +484,31 @@ document.addEventListener("DOMContentLoaded", () => {
                 const body = await res.json();
                 if (!res.ok) throw new Error(body.error || "Failed to save validation.");
                 WildSound.showToast(`Validation saved (${action.replace("_", " ")}).`);
-                setTimeout(() => window.location.reload(), 500);
+                setTimeout(() => {
+                    if (autoAdvToggle?.checked && nextPendingLink?.href) {
+                        window.location.href = nextPendingLink.href;
+                    } else {
+                        window.location.reload();
+                    }
+                }, 450);
             } catch (err) {
                 WildSound.showToast(err.message, "error");
                 btn.disabled = false;
             }
         });
+    });
+
+    // Safe single-key triage shortcuts when focus is outside form controls
+    document.addEventListener("keydown", (e) => {
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        const tag = (e.target?.tagName || "").toLowerCase();
+        if (["input", "textarea", "select", "button", "a"].includes(tag)) return;
+        const keyMap = { a: "approve", u: "uncertain", r: "reject" };
+        const act = keyMap[(e.key || "").toLowerCase()];
+        if (act) {
+            e.preventDefault();
+            document.querySelector(`[data-val-action="${act}"]`)?.click();
+        }
     });
 
     function bindSelectFilter(inputEl, selectEl) {

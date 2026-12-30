@@ -29,7 +29,7 @@
         </div>
 
         <form id="upload-form" method="POST" action="{{ url_for('recordings_page') }}" enctype="multipart/form-data" class="stack-md" novalidate>
-            <div class="form-section-title">1. Audio Source</div>
+            <div class="form-section-title">1. Audio Source (File Upload or Live Field Microphone)</div>
             <div class="dropzone" id="upload-dropzone" tabindex="0" role="button" aria-label="Drop audio file here or click to browse">
                 <input type="file" id="audio-file-input" name="audio_file" accept=".wav,.mp3,.flac,.ogg,.m4a" hidden>
                 <div class="dropzone-icon" aria-hidden="true">
@@ -45,6 +45,17 @@
                 <div id="selected-file-label" class="mono" style="font-size: 12px; color: var(--text-muted);">
                     No file selected yet &middot; WAV, MP3, FLAC, OGG, M4A
                 </div>
+            </div>
+
+            <!-- Live Field Microphone Capture (PCM WAV Encoder) -->
+            <div style="padding: 12px 14px; background: var(--bg-elevated); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                    <button type="button" class="btn btn-secondary btn-sm" id="mic-record-btn">Record Live Mic Audio</button>
+                    <button type="button" class="btn btn-danger btn-sm" id="mic-stop-btn" style="display: none;">Stop Recording</button>
+                    <span class="mono" id="mic-timer-label" style="font-size: 12px; color: var(--text-secondary);">Ready (16-bit WAV capture)</span>
+                    <canvas id="mic-level-canvas" width="120" height="22" style="border-radius: 4px; background: var(--bg-input); border: 1px solid var(--border-subtle); display: none;" aria-hidden="true"></canvas>
+                </div>
+                <audio id="mic-preview-audio" controls style="height: 30px; display: none;"></audio>
             </div>
 
             <div class="form-section-title">2. Site &amp; Temporal Metadata</div>
@@ -205,6 +216,11 @@
                 {% for st in ['pending', 'approved', 'corrected', 'uncertain', 'rejected', 'expert_review'] %}
                 <option value="{{ st }}" {{ 'selected' if filters.status == st }}>{{ st.replace('_', ' ')|title }}</option>
                 {% endfor %}
+            </select>
+            <select class="select" name="origin" aria-label="Record Origin">
+                <option value="">All Origins</option>
+                <option value="uploaded" {{ 'selected' if filters.origin == 'uploaded' }}>Uploaded Only</option>
+                <option value="demo" {{ 'selected' if filters.origin == 'demo' }}>Illustrative Demo</option>
             </select>
             <select class="select" name="sort">
                 <option value="date_desc" {{ 'selected' if filters.sort == 'date_desc' }}>Newest Date</option>
@@ -530,9 +546,158 @@ document.addEventListener("DOMContentLoaded", () => {
         selectedFile = null;
         fileInput.value = "";
         fileLabel.textContent = "No file selected yet · WAV, MP3, FLAC, OGG, M4A";
+        const micPreview = document.getElementById("mic-preview-audio");
+        if (micPreview) {
+            micPreview.pause();
+            micPreview.removeAttribute("src");
+            micPreview.style.display = "none";
+        }
         progressWrap.style.display = "none";
         hideError();
     });
+
+    // Live Field Microphone PCM WAV Capture
+    (() => {
+        const micRecordBtn = document.getElementById("mic-record-btn");
+        const micStopBtn = document.getElementById("mic-stop-btn");
+        const micTimerLabel = document.getElementById("mic-timer-label");
+        const micLevelCanvas = document.getElementById("mic-level-canvas");
+        const micPreview = document.getElementById("mic-preview-audio");
+        if (!micRecordBtn || !micStopBtn) return;
+
+        let micStream = null;
+        let audioCtx = null;
+        let processor = null;
+        let sourceNode = null;
+        let chunks = [];
+        let sampleRate = 22050;
+        let startTs = 0;
+        let timerInt = null;
+
+        function encodeWavFile(pcmChunks, rate) {
+            const totalLen = pcmChunks.reduce((acc, c) => acc + c.length, 0);
+            const buffer = new ArrayBuffer(44 + totalLen * 2);
+            const view = new DataView(buffer);
+            const writeStr = (off, str) => {
+                for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
+            };
+            writeStr(0, "RIFF");
+            view.setUint32(4, 36 + totalLen * 2, true);
+            writeStr(8, "WAVE");
+            writeStr(12, "fmt ");
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true);
+            view.setUint16(22, 1, true);
+            view.setUint32(24, rate, true);
+            view.setUint32(28, rate * 2, true);
+            view.setUint16(32, 2, true);
+            view.setUint16(34, 16, true);
+            writeStr(36, "data");
+            view.setUint32(40, totalLen * 2, true);
+            let offset = 44;
+            for (const chunk of pcmChunks) {
+                for (let i = 0; i < chunk.length; i++) {
+                    const s = Math.max(-1, Math.min(1, chunk[i]));
+                    view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+                    offset += 2;
+                }
+            }
+            const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+            const blob = new Blob([view], { type: "audio/wav" });
+            return {
+                blob,
+                file: new File([blob], `mic_capture_${stamp}.wav`, { type: "audio/wav" }),
+            };
+        }
+
+        function drawMicMeter(rms) {
+            if (!micLevelCanvas) return;
+            const ctx = micLevelCanvas.getContext("2d");
+            const w = micLevelCanvas.width;
+            const h = micLevelCanvas.height;
+            ctx.clearRect(0, 0, w, h);
+            const level = Math.min(1, rms * 5.0);
+            ctx.fillStyle = "#465747";
+            ctx.fillRect(0, 0, Math.round(w * level), h);
+        }
+
+        function teardownMic() {
+            clearInterval(timerInt);
+            timerInt = null;
+            try { processor?.disconnect(); } catch {}
+            try { sourceNode?.disconnect(); } catch {}
+            try { audioCtx?.close(); } catch {}
+            micStream?.getTracks().forEach((tr) => tr.stop());
+            processor = null;
+            sourceNode = null;
+            audioCtx = null;
+            micStream = null;
+        }
+
+        micRecordBtn.addEventListener("click", async () => {
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                showError("Live microphone capture requires a secure browser context with MediaDevices support.");
+                return;
+            }
+            hideError();
+            try {
+                micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioCtx();
+                sampleRate = audioCtx.sampleRate || 44100;
+                sourceNode = audioCtx.createMediaStreamSource(micStream);
+                processor = audioCtx.createScriptProcessor(4096, 1, 1);
+                chunks = [];
+                processor.onaudioprocess = (ev) => {
+                    const input = ev.inputBuffer.getChannelData(0);
+                    chunks.push(new Float32Array(input));
+                    let sumSq = 0;
+                    for (let i = 0; i < input.length; i++) sumSq += input[i] * input[i];
+                    drawMicMeter(Math.sqrt(sumSq / input.length));
+                };
+                sourceNode.connect(processor);
+                processor.connect(audioCtx.destination);
+                startTs = Date.now();
+                micRecordBtn.style.display = "none";
+                micStopBtn.style.display = "inline-flex";
+                if (micLevelCanvas) micLevelCanvas.style.display = "inline-block";
+                if (micPreview) micPreview.style.display = "none";
+                micTimerLabel.textContent = "Recording: 0.0s";
+                timerInt = setInterval(() => {
+                    const elapsed = ((Date.now() - startTs) / 1000).toFixed(1);
+                    micTimerLabel.textContent = `Recording: ${elapsed}s`;
+                }, 100);
+            } catch (err) {
+                teardownMic();
+                showError(`Microphone access denied or unavailable: ${err.message || err}`);
+            }
+        });
+
+        micStopBtn.addEventListener("click", () => {
+            const capturedRate = sampleRate;
+            const recordedChunks = chunks.slice();
+            teardownMic();
+            micStopBtn.style.display = "none";
+            micRecordBtn.style.display = "inline-flex";
+            if (micLevelCanvas) micLevelCanvas.style.display = "none";
+            if (!recordedChunks.length) {
+                micTimerLabel.textContent = "Ready (16-bit WAV capture)";
+                return;
+            }
+            const { blob, file } = encodeWavFile(recordedChunks, capturedRate);
+            setSelectedFile(file);
+            if (micPreview) {
+                micPreview.src = URL.createObjectURL(blob);
+                micPreview.style.display = "inline-block";
+            }
+            const locInput = document.getElementById("rec-location");
+            const devInput = document.getElementById("rec-device");
+            if (locInput && !locInput.value.trim()) locInput.value = "Field Live Mic Capture";
+            if (devInput && !devInput.value.trim()) devInput.value = `Browser Microphone (${capturedRate} Hz WAV)`;
+            micTimerLabel.textContent = `Captured WAV (${(file.size / 1024).toFixed(1)} KB)`;
+            WildSound.showToast("Microphone audio captured cleanly as WAV.");
+        });
+    })();
 
     function escapeHtml(str) {
         const div = document.createElement("div");

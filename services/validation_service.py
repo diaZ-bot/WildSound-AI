@@ -22,6 +22,7 @@ def list_recordings(
     species_id: int | None = None,
     status: str = "",
     sort: str = "date_desc",
+    origin: str = "",
 ) -> list[dict[str, Any]]:
     """Return recordings with top prediction, validated species, and latest reviewer info."""
     where_clauses: list[str] = []
@@ -50,6 +51,12 @@ def list_recordings(
     if status.strip():
         where_clauses.append("r.validation_status = ?")
         params.append(status.strip())
+
+    origin_norm = (origin or "").strip().lower()
+    if origin_norm == "uploaded":
+        where_clauses.append("r.is_demo = 0")
+    elif origin_norm == "demo":
+        where_clauses.append("r.is_demo = 1")
 
     where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
 

@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 import logging
+import re
 import uuid
 from datetime import date
 from pathlib import Path
@@ -316,12 +318,13 @@ def create_app(test_config: dict | None = None) -> Flask:
 
         search = request.args.get("search", "")
         status = request.args.get("status", "")
+        origin = request.args.get("origin", "")
         species_raw = request.args.get("species_id", "")
         species_id = int(species_raw) if species_raw.isdigit() else None
         sort = request.args.get("sort", "date_desc")
 
         recordings = list_recordings(
-            db, search=search, species_id=species_id, status=status, sort=sort
+            db, search=search, species_id=species_id, status=status, sort=sort, origin=origin
         )
         species_list = db.execute("SELECT * FROM species ORDER BY common_name ASC").fetchall()
         return render_template(
@@ -330,7 +333,7 @@ def create_app(test_config: dict | None = None) -> Flask:
             page_title="Recording Library & Upload",
             recordings=recordings,
             species_list=[dict(r) for r in species_list],
-            filters={"search": search, "status": status, "species_id": species_raw, "sort": sort},
+            filters={"search": search, "status": status, "origin": origin, "species_id": species_raw, "sort": sort},
             today_iso=date.today().isoformat(),
             form_values=form_values,
             upload_error=upload_error,
@@ -433,6 +436,12 @@ def create_app(test_config: dict | None = None) -> Flask:
             page_title="About Project",
         )
 
+    @app.route("/favicon.ico")
+    def favicon_redirect():
+        return send_from_directory(
+            Path(app.static_folder), "favicon.svg", mimetype="image/svg+xml"
+        )
+
     @app.route("/uploads/<path:filename>")
     def serve_upload(filename: str):
         return send_from_directory(str(app.config["UPLOAD_FOLDER"]), filename)
@@ -453,10 +462,11 @@ def create_app(test_config: dict | None = None) -> Flask:
         db = get_db()
         search = request.args.get("search", "")
         status = request.args.get("status", "")
+        origin = request.args.get("origin", "")
         species_raw = request.args.get("species_id", "")
         species_id = int(species_raw) if species_raw.isdigit() else None
         sort = request.args.get("sort", "date_desc")
-        rows = list_recordings(db, search=search, species_id=species_id, status=status, sort=sort)
+        rows = list_recordings(db, search=search, species_id=species_id, status=status, sort=sort, origin=origin)
         return jsonify({"recordings": rows, "count": len(rows)})
 
     @app.route("/api/recordings/upload", methods=["POST"])
@@ -893,6 +903,93 @@ def create_app(test_config: dict | None = None) -> Flask:
             for rv in rows
         ]
         return _csv_response("wildsound_review_history.csv", headers, data)
+
+    @app.route("/api/export/locations.geojson")
+    def export_locations_geojson():
+        db = get_db()
+        rows = list_recordings(db, sort="date_desc")
+        features = []
+        for r in rows:
+            lat = r.get("latitude")
+            lon = r.get("longitude")
+            if lat is None or lon is None:
+                continue
+            features.append(
+                {
+                    "type": "Feature",
+                    "geometry": {"type": "Point", "coordinates": [float(lon), float(lat)]},
+                    "properties": {
+                        "recording_id": r["id"],
+                        "recording_code": r["recording_code"],
+                        "title": r["title"],
+                        "location": r["location"],
+                        "recorded_date": r["recorded_date"],
+                        "species_name": r["validated_species_name"] or r["predicted_species_name"] or "",
+                        "original_prediction": r["predicted_species_name"] or "",
+                        "prediction_confidence": r["predicted_confidence"],
+                        "validation_status": r["validation_status"],
+                        "record_origin": "demo" if r["is_demo"] else "uploaded",
+                        "source_provider": r.get("source_provider") or "",
+                        "source_recording_id": r.get("source_recording_id") or "",
+                        "source_common_name": r.get("source_common_name") or "",
+                        "source_scientific_name": r.get("source_scientific_name") or "",
+                    },
+                }
+            )
+        payload = json.dumps({"type": "FeatureCollection", "features": features}, indent=2)
+        return Response(
+            payload,
+            mimetype="application/geo+json; charset=utf-8",
+            headers={"Content-Disposition": "attachment; filename=wildsound_locations.geojson"},
+        )
+
+    @app.route("/api/recordings/<int:recording_id>/raven.txt")
+    def export_recording_raven_table(recording_id: int):
+        db = get_db()
+        detail = get_recording_detail(db, recording_id)
+        if detail is None:
+            return jsonify({"error": "Recording not found."}), 404
+
+        lines = [
+            "Selection\tView\tChannel\tBegin Time (s)\tEnd Time (s)\tLow Freq (Hz)\tHigh Freq (Hz)\tCommon Name\tScientific Name\tConfidence\tModel\tOrigin"
+        ]
+        sel_idx = 1
+        origin_label = "demo" if detail.get("is_demo") else "uploaded"
+        for pred in detail.get("predictions", []):
+            windows = pred.get("detection_windows") or [
+                {
+                    "start_time_sec": pred.get("play_start_sec", 0.0),
+                    "end_time_sec": pred.get("play_end_sec", 0.0),
+                    "confidence": pred.get("confidence", 0.0),
+                }
+            ]
+            for win in windows:
+                lines.append(
+                    "\t".join(
+                        [
+                            str(sel_idx),
+                            "Spectrogram 1",
+                            "1",
+                            f"{float(win.get('start_time_sec') or 0.0):.3f}",
+                            f"{float(win.get('end_time_sec') or 0.0):.3f}",
+                            "150",
+                            "12000",
+                            str(pred.get("common_name") or ""),
+                            str(pred.get("scientific_name") or ""),
+                            f"{float(win.get('confidence') if win.get('confidence') is not None else pred.get('confidence') or 0.0):.4f}",
+                            str(pred.get("model_name") or ""),
+                            origin_label,
+                        ]
+                    )
+                )
+                sel_idx += 1
+
+        safe_code = re.sub(r"[^A-Za-z0-9_-]+", "_", str(detail.get("recording_code") or recording_id))
+        return Response(
+            "\n".join(lines) + "\n",
+            mimetype="text/plain; charset=utf-8",
+            headers={"Content-Disposition": f"attachment; filename={safe_code}_raven_selections.txt"},
+        )
 
     return app
 

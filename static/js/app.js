@@ -96,10 +96,68 @@ window.WildSound = (() => {
         const slider = rootEl.querySelector("[data-audio-seek]");
         const timeEl = rootEl.querySelector("[data-audio-time]");
         const speedSelect = rootEl.querySelector("[data-audio-speed]");
+        const filterSelect = rootEl.querySelector("[data-audio-filter]");
+        const loopBtn = rootEl.querySelector("[data-audio-loop]");
         const segBadge = rootEl.querySelector("[data-audio-segment-badge]");
         if (!audio || !playBtn || !slider || !timeEl) return null;
 
+        let segmentStartSec = 0;
         let segmentEndSec = null;
+        let loopEnabled = false;
+        let webAudioReady = false;
+        let audioCtx = null;
+        let hpFilter = null;
+        let lpFilter = null;
+
+        const setupWebAudioFilter = () => {
+            if (webAudioReady || (!window.AudioContext && !window.webkitAudioContext)) return;
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioCtx();
+                const srcNode = audioCtx.createMediaElementSource(audio);
+                hpFilter = audioCtx.createBiquadFilter();
+                lpFilter = audioCtx.createBiquadFilter();
+                hpFilter.type = "highpass";
+                lpFilter.type = "lowpass";
+                srcNode.connect(hpFilter);
+                hpFilter.connect(lpFilter);
+                lpFilter.connect(audioCtx.destination);
+                webAudioReady = true;
+            } catch {
+                webAudioReady = false;
+            }
+        };
+
+        const applyAcousticFilter = (mode) => {
+            if (mode === "all" && !webAudioReady) return;
+            setupWebAudioFilter();
+            if (!webAudioReady || !hpFilter || !lpFilter) return;
+            if (audioCtx && audioCtx.state === "suspended") {
+                audioCtx.resume().catch(() => {});
+            }
+            if (mode === "avian") {
+                hpFilter.frequency.value = 1000;
+                lpFilter.frequency.value = 8000;
+            } else if (mode === "wind_cut") {
+                hpFilter.frequency.value = 600;
+                lpFilter.frequency.value = 20000;
+            } else {
+                hpFilter.frequency.value = 20;
+                lpFilter.frequency.value = 22000;
+            }
+        };
+
+        filterSelect?.addEventListener("change", () => {
+            applyAcousticFilter(filterSelect.value || "all");
+        });
+
+        loopBtn?.addEventListener("click", () => {
+            loopEnabled = !loopEnabled;
+            loopBtn.classList.toggle("btn-primary", loopEnabled);
+            loopBtn.classList.toggle("btn-secondary", !loopEnabled);
+            loopBtn.setAttribute("aria-pressed", loopEnabled ? "true" : "false");
+            loopBtn.textContent = loopEnabled ? "Loop: On" : "Loop: Off";
+        });
 
         const notifySegment = (label) => {
             if (segBadge) {
@@ -156,6 +214,9 @@ window.WildSound = (() => {
         };
 
         playBtn.addEventListener("click", () => {
+            if (audioCtx && audioCtx.state === "suspended") {
+                audioCtx.resume().catch(() => {});
+            }
             segmentEndSec = null;
             notifySegment("");
             if (audio.paused) {
@@ -200,11 +261,15 @@ window.WildSound = (() => {
         audio.addEventListener("loadedmetadata", updateLabel);
         audio.addEventListener("timeupdate", () => {
             if (segmentEndSec !== null && audio.currentTime >= segmentEndSec) {
-                const stopAt = segmentEndSec;
-                segmentEndSec = null;
-                notifySegment("");
-                audio.pause();
-                audio.currentTime = stopAt;
+                if (loopEnabled) {
+                    audio.currentTime = segmentStartSec;
+                } else {
+                    const stopAt = segmentEndSec;
+                    segmentEndSec = null;
+                    notifySegment("");
+                    audio.pause();
+                    audio.currentTime = stopAt;
+                }
             }
             updateLabel();
         });
@@ -242,8 +307,12 @@ window.WildSound = (() => {
                 });
             },
             playSegment(startSec, endSec, label = "") {
+                if (audioCtx && audioCtx.state === "suspended") {
+                    audioCtx.resume().catch(() => {});
+                }
                 const s = Math.max(0, Number(startSec || 0));
                 const e = Number(endSec || 0);
+                segmentStartSec = s;
                 segmentEndSec = e > s ? e : null;
                 notifySegment(label || `Segment ${formatDuration(s)}–${formatDuration(e)}`);
                 seekImmediateOrOnReady(s, () => {
