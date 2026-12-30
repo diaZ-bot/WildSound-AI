@@ -1410,7 +1410,7 @@ button.timestamp-chip.best {
 
 .recording-cards-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
     gap: 14px;
 }
 
@@ -1521,6 +1521,7 @@ button.timestamp-chip.best {
     .grid-sidebar-main > aside { order: 2; }
     .grid-sidebar-main > section { order: 1; }
     .result-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .card-header, .workspace-header { flex-wrap: wrap; gap: 10px; }
 }
 
 @media (max-width: 860px) {
@@ -1539,10 +1540,32 @@ button.timestamp-chip.best {
     .main-wrapper,
     body.sidebar-collapsed .main-wrapper {
         margin-left: 0;
+        width: 100%;
+        min-width: 0;
     }
     .mobile-menu-btn { display: inline-flex; }
     .grid-2, .grid-3, .form-grid, .result-kpi-grid, .filter-bar { grid-template-columns: 1fr; }
     .content-area { padding: 14px 14px 32px; }
-    .topbar { padding: 0 14px; }
+    .topbar { padding: 0 14px; gap: 8px; }
+    .theme-switcher { max-width: 100%; overflow-x: auto; flex-wrap: nowrap; -webkit-overflow-scrolling: touch; }
     .theme-btn span { display: none; }
+    .table-wrap { -webkit-overflow-scrolling: touch; max-width: 100%; }
+    .audio-player-bar { gap: 8px; padding: 10px; }
+    .audio-player-bar .scrubber { order: 10; flex: 1 1 100%; min-width: 0; }
+    .pagination-bar { flex-direction: column; align-items: stretch; gap: 10px; }
+    .chart-box { height: 260px; }
+    .chart-box-tall { height: 320px; }
+    .chart-box-species { height: 340px; }
+}
+
+@media (max-width: 560px) {
+    .grid-4 { grid-template-columns: 1fr; }
+    .card { padding: 14px; }
+    .workspace-banner-wildlife { padding: 16px; }
+    .workspace-header { flex-direction: column; align-items: stretch; }
+    .workspace-title { font-size: 16.5px; }
+    .candidate-row { flex-direction: column; align-items: stretch; gap: 10px; }
+    .btn { min-height: 36px; }
+    .toast-container { left: 12px; right: 12px; bottom: 12px; max-width: none; }
+    .canvas-panel { padding: 10px 8px; }
 }
