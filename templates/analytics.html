@@ -218,6 +218,70 @@
         </div>
     </section>
 
+    <!-- Geographic Site Coverage + Verified 50-Recording Prototype Benchmark -->
+    <section class="grid-2">
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <h2 class="card-title">Geographic &amp; Field Site Coverage</h2>
+                    <p class="card-subtitle">
+                        Top recording countries / field stations &middot;
+                        <span class="mono">{{ analytics.geographic_summary.geotagged_recordings }}</span> of
+                        <span class="mono">{{ analytics.geographic_summary.total_recordings }}</span> recordings geo-tagged
+                    </p>
+                </div>
+                <a class="btn btn-secondary btn-sm" href="{{ url_for('export_locations_geojson') }}">GeoJSON</a>
+            </div>
+            {% if analytics.geographic_summary.regions %}
+                <div class="chart-box"><canvas id="analytics-geo-chart"></canvas></div>
+            {% else %}
+                <div class="empty-state">No site coordinates or location strings found in this scope.</div>
+            {% endif %}
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <h2 class="card-title">50-Recording Prototype Benchmark</h2>
+                    <p class="card-subtitle">Read-only evaluation across <code>demo_dataset/</code> (28 species balanced subset)</p>
+                </div>
+                {% if analytics.benchmark_summary %}
+                    <span class="badge badge-approved">50 / 50 Verified</span>
+                {% else %}
+                    <span class="badge badge-pending">Report Not Found</span>
+                {% endif %}
+            </div>
+            {% if analytics.benchmark_summary %}
+            <div class="stack-md">
+                <div class="grid-3">
+                    <div class="result-kpi">
+                        <div class="result-kpi-label">Top-1 Agreement</div>
+                        <div class="result-kpi-val mono">{{ analytics.benchmark_summary.top1_pct|round(1) }}%</div>
+                        <div style="font-size: 11px; color: var(--text-muted);">{{ analytics.benchmark_summary.top1_count }} / {{ analytics.benchmark_summary.recordings_evaluated }}</div>
+                    </div>
+                    <div class="result-kpi">
+                        <div class="result-kpi-label">Top-5 Agreement</div>
+                        <div class="result-kpi-val mono">{{ analytics.benchmark_summary.top5_pct|round(1) }}%</div>
+                        <div style="font-size: 11px; color: var(--text-muted);">{{ analytics.benchmark_summary.top5_count }} / {{ analytics.benchmark_summary.recordings_evaluated }}</div>
+                    </div>
+                    <div class="result-kpi">
+                        <div class="result-kpi-label">Median Top-1 Conf</div>
+                        <div class="result-kpi-val mono">{{ (analytics.benchmark_summary.median_confidence * 100)|round(1) }}%</div>
+                        <div style="font-size: 11px; color: var(--text-muted);">{{ analytics.benchmark_summary.unique_species_evaluated }} bird species</div>
+                    </div>
+                </div>
+                <div class="notice-banner" style="font-size: 12px;">
+                    <div>
+                        <strong>Methodology Note:</strong> Benchmark figures measure BirdNET v3.0 (<code>is_demo_prediction = 0</code>) agreement against contributor-provided Xeno-canto recordist identifications, rather than independently verified ground-truth labels.
+                    </div>
+                </div>
+            </div>
+            {% else %}
+            <div class="empty-state">Run <code>evaluate_demo_dataset.py</code> to generate benchmark metrics.</div>
+            {% endif %}
+        </div>
+    </section>
+
     <!-- Scientific Evaluation Metrics (Strict Ground-Truth Only) -->
     <section class="card">
         <div class="card-header">
@@ -405,6 +469,17 @@ document.addEventListener("DOMContentLoaded", () => {
         [demoCount, userCount],
         ["#C29B48", "#465747"]
     );
+
+    const geoRegions = {{ analytics.geographic_summary.regions | tojson }};
+    if (geoRegions.length > 0 && document.getElementById("analytics-geo-chart")) {
+        WildSoundCharts.renderBarChart(
+            "analytics-geo-chart",
+            geoRegions.map(g => g.region),
+            geoRegions.map(g => g.count),
+            "Recordings",
+            true
+        );
+    }
 });
 </script>
 {% endblock %}

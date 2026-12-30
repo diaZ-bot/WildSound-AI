@@ -29,6 +29,9 @@
                 <span class="schema-pill">validation_status</span>
                 <span class="schema-pill">reviewer</span>
                 <span class="schema-pill">location</span>
+                <span class="schema-pill">record_origin</span>
+                <span class="schema-pill">source_common_name</span>
+                <span class="schema-pill">source_scientific_name</span>
             </div>
             <a class="btn btn-primary" href="{{ url_for('export_full_dataset') }}">Download Complete Dataset CSV</a>
         </div>
@@ -49,6 +52,8 @@
                 <span class="schema-pill">corrected_label</span>
                 <span class="schema-pill">reviewer_notes</span>
                 <span class="schema-pill">record_origin</span>
+                <span class="schema-pill">source_common_name</span>
+                <span class="schema-pill">licence_url</span>
             </div>
             <a class="btn btn-primary" href="{{ url_for('export_validated_dataset') }}">Download Validated Labels CSV</a>
         </div>
@@ -68,6 +73,9 @@
                 <span class="schema-pill">longitude</span>
                 <span class="schema-pill">habitat</span>
                 <span class="schema-pill">device_info</span>
+                <span class="schema-pill">record_origin</span>
+                <span class="schema-pill">source_provider</span>
+                <span class="schema-pill">source_recordist</span>
             </div>
             <a class="btn btn-secondary" href="{{ url_for('export_metadata') }}">Download Recording Metadata CSV</a>
         </div>
@@ -87,8 +95,44 @@
                 <span class="schema-pill">original_prediction</span>
                 <span class="schema-pill">corrected_label</span>
                 <span class="schema-pill">reviewed_at</span>
+                <span class="schema-pill">record_origin</span>
+                <span class="schema-pill">source_common_name</span>
             </div>
             <a class="btn btn-secondary" href="{{ url_for('export_reviews') }}">Download Review History CSV</a>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <h2 class="card-title">Geospatial Field Coordinates Export</h2>
+                    <p class="card-subtitle">RFC 7946 GeoJSON FeatureCollection of all geo-tagged recordings with taxonomy predictions, validation status, and source attribution.</p>
+                </div>
+                <span class="badge badge-approved">GeoJSON &middot; GIS</span>
+            </div>
+            <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px;">
+                <span class="schema-pill">Point [lon, lat]</span>
+                <span class="schema-pill">species_name</span>
+                <span class="schema-pill">record_origin</span>
+                <span class="schema-pill">source_recording_id</span>
+            </div>
+            <a class="btn btn-secondary" href="{{ url_for('export_locations_geojson') }}">Download Locations GeoJSON</a>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <h2 class="card-title">Raven Pro Selection Tables</h2>
+                    <p class="card-subtitle">Export tab-delimited acoustic time-window selection tables (<code>.txt</code>) directly from any recording inside the Audio Analysis Studio.</p>
+                </div>
+                <span class="badge badge-approved">TSV &middot; Raven Pro</span>
+            </div>
+            <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px;">
+                <span class="schema-pill">Begin Time (s)</span>
+                <span class="schema-pill">End Time (s)</span>
+                <span class="schema-pill">Low / High Freq (Hz)</span>
+                <span class="schema-pill">Confidence</span>
+            </div>
+            <a class="btn btn-soft" href="{{ url_for('analysis_page') }}">Open Audio Analysis to Export .txt</a>
         </div>
     </section>
 
